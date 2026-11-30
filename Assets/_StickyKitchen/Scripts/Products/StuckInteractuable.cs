@@ -8,52 +8,67 @@ public class StuckInteractuable : MonoBehaviour
     public Material stuckMat1;
     public Material stuckMat2;
 
-    int typeMaterial = 0;
+    [Header("Tiempos de Fade (DOTween)")]
+    public float fadeDuration = 0.4f;
+    public float blinkDuration = 0.5f;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    private Renderer rend;
+    private Tween currentTween;
+
+    void Awake()
+    {
+        rend = GetComponent<Renderer>();
+    }
+
     void Start()
     {
-        MaterialTurnOff();
+        rend.material = new Material(offMat);
     }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
-
 
     public void MaterialTurnOff()
     {
-        typeMaterial = 0;
-        GetComponent<Renderer>().material = offMat;
+        FadeToMaterial(offMat);
     }
 
     public void MaterialTurnOn()
     {
-        typeMaterial = 1;
-        GetComponent<Renderer>().material = onMat;
+        Debug.Log("Interactuable On");
+        FadeToMaterial(onMat);
     }
 
-
-    public void Changematerial()
+    public void StartStuckBlink()
     {
+        StopCurrentTween();
 
+        // Copiamos texturas de stuckMat1 y hacemos fade a su color
+        if (stuckMat1.mainTexture != null) rend.material.mainTexture = stuckMat1.mainTexture;
 
-       
-        switch (typeMaterial)
+        currentTween = rend.material.DOColor(stuckMat1.color, fadeDuration).OnComplete(() =>
         {
-            case 2:
-                GetComponent<Renderer>().material = stuckMat1;
-                //Espera
-                typeMaterial = 3;
-                break;
-            case 3:
-                GetComponent<Renderer>().material = stuckMat2;
-                typeMaterial = 2;
-                break;
+            // Al llegar a stuckMat1, parpadea en bucle hacia el color de stuckMat2
+            currentTween = rend.material.DOColor(stuckMat2.color, blinkDuration)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetEase(Ease.InOutSine);
+        });
+    }
+
+    private void FadeToMaterial(Material targetMat)
+    {
+        StopCurrentTween();
+
+        if (targetMat.mainTexture != null)
+        {
+            rend.material.mainTexture = targetMat.mainTexture;
+        }
+
+        currentTween = rend.material.DOColor(targetMat.color, fadeDuration);
+    }
+
+    private void StopCurrentTween()
+    {
+        if (currentTween != null && currentTween.IsActive())
+        {
+            currentTween.Kill();
         }
     }
-
-
 }

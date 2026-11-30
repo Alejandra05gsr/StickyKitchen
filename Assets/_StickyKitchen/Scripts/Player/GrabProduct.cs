@@ -7,24 +7,35 @@ public class GrabProduct : MonoBehaviour
     public GameObject productGrabbed;
     private GameObject nearbyProduct;
 
+    [Header("Textos de UI")]
     public TextMeshProUGUI grabText;
     public TextMeshProUGUI dropText;
+    public GameObject takeOrderText;
 
     private int idGrabbedProduct;
-    private int productPoints;
+    private bool isNearOven = false;
 
     [Header("Referencias del Sistema")]
-    public OrderManager orderManager; // Referencia al OrderManager de la escena
-    public Score score;
+    public OrderManager orderManager;
     public Tray tray;
-    public Oven ovenDoor;
 
     [Header("Sonidos al agarrar")]
     public AudioSource grabPlate, grabFlour, grabEggs, grabSugar, grabButter, grabChocolate, grabHoney, grabMuffin, grabCookies;
 
-
     void Update()
     {
+        // Si el objeto en mano o el cercano fue apagado al entregarlo, limpiamos todo
+        if (productGrabbed != null && !productGrabbed.activeInHierarchy)
+        {
+            ClearHand();
+        }
+
+        if (nearbyProduct != null && !nearbyProduct.activeInHierarchy)
+        {
+            nearbyProduct = null;
+            if (grabText != null) grabText.gameObject.SetActive(false);
+        }
+
         if (Input.GetKeyDown(KeyCode.F))
         {
             if (productGrabbed == null && nearbyProduct != null)
@@ -33,27 +44,104 @@ public class GrabProduct : MonoBehaviour
             }
             else if (productGrabbed != null)
             {
-                Drop();
+                if (isNearOven && IsIngredient(productGrabbed))
+                {
+                    DeliverProduct();
+                }
+                else
+                {
+                    Drop();
+                }
             }
+        }
+    }
+
+    public void ClearHand()
+    {
+        productGrabbed = null;
+        nearbyProduct = null;
+        if (grabText != null) grabText.gameObject.SetActive(false);
+        if (dropText != null) dropText.gameObject.SetActive(false);
+    }
+
+    private bool IsIngredient(GameObject obj)
+    {
+        switch (obj.tag)
+        {
+            case "Flour":
+            case "Butter":
+            case "Eggs":
+            case "Honey":
+            case "Chocolate":
+            case "Sugar":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private int GetIngredientIndexByTag(string productTag)
+    {
+        switch (productTag)
+        {
+            case "Flour": return 0;
+            case "Butter": return 1;
+            case "Eggs": return 2;
+            case "Honey": return 3;
+            case "Chocolate": return 4;
+            case "Sugar": return 5;
+            default: return -1;
         }
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.layer == 11 && productGrabbed == null)
+        if (other.CompareTag("Bowl"))
         {
-            if (grabText != null) grabText.gameObject.SetActive(true);
+            isNearOven = true;
+            return;
+        }
+
+        if (other.gameObject.layer == 11 && productGrabbed == null && other.gameObject.activeInHierarchy)
+        {
             nearbyProduct = other.gameObject;
+            ShowGrabText();
+        }
+    }
+
+    private void OnTriggerStay(Collider other)
+    {
+        if (other.CompareTag("Bowl"))
+        {
+            isNearOven = true;
+        }
+
+        if (other.gameObject.layer == 11 && productGrabbed == null && nearbyProduct == null && other.gameObject.activeInHierarchy)
+        {
+            nearbyProduct = other.gameObject;
+            ShowGrabText();
         }
     }
 
     private void OnTriggerExit(Collider other)
     {
+        if (other.CompareTag("Bowl"))
+        {
+            isNearOven = false;
+        }
+
         if (other.gameObject == nearbyProduct)
         {
-            if (grabText != null) grabText.gameObject.SetActive(false);
             nearbyProduct = null;
+            if (grabText != null) grabText.gameObject.SetActive(false);
         }
+    }
+
+    private void ShowGrabText()
+    {
+        if (takeOrderText != null) takeOrderText.SetActive(false);
+        if (dropText != null) dropText.gameObject.SetActive(false);
+        if (grabText != null) grabText.gameObject.SetActive(true);
     }
 
     private void Grab(GameObject targetProduct)
@@ -64,7 +152,6 @@ public class GrabProduct : MonoBehaviour
         if (prodScript != null)
         {
             idGrabbedProduct = prodScript.idProduct;
-            productPoints = prodScript.points;
         }
 
         Rigidbody rb = productGrabbed.GetComponent<Rigidbody>();
@@ -79,10 +166,10 @@ public class GrabProduct : MonoBehaviour
 
         GrabSound(productGrabbed);
 
-        if (grabText != null) grabText.gameObject.SetActive(false);
-        if (dropText != null) dropText.gameObject.SetActive(true);
-
         nearbyProduct = null;
+        if (grabText != null) grabText.gameObject.SetActive(false);
+        if (takeOrderText != null) takeOrderText.SetActive(false);
+        if (dropText != null) dropText.gameObject.SetActive(true);
     }
 
     public void Drop()
@@ -101,72 +188,61 @@ public class GrabProduct : MonoBehaviour
         if (dropText != null) dropText.gameObject.SetActive(false);
     }
 
-    private void OnCollisionEnter(Collision collision)
-    {
-        if (collision.gameObject.CompareTag("Bowl") && productGrabbed != null)
-        {
-            DeliverProduct();
-        }
-    }
-
     public void DeliverProduct()
     {
-        Debug.Log("Deliver");
         if (productGrabbed == null) return;
 
-        Order currentOrder = orderManager != null ? orderManager.GetCurrentOrder() : null;
+        int index = GetIngredientIndexByTag(productGrabbed.tag);
 
-        if (currentOrder != null)
+        if (index != -1)
         {
-            // Oculta el ingrediente de la UI al momento
-            bool wasNeeded = currentOrder.TryDeliverIngredient(idGrabbedProduct);
-
-            if (wasNeeded)
+            if (orderManager != null && orderManager.GetCurrentOrder() != null)
             {
-                // Prende el objeto en la bandeja del horno
-                if (tray != null)
-                {
-                    tray.ActivateFoodItem(idGrabbedProduct);
-                    Debug.Log("Objeto prendido en bandeja");
-                }
-
-                // Guarda los puntos acumulados en la puerta del horno
-                if (ovenDoor != null)
-                {
-                    Debug.Log("Puntos sumados: " + productPoints);
-                }
+                orderManager.GetCurrentOrder().TryDeliverIngredient(index);
             }
+
+            if (tray != null)
+            {
+                tray.ActivateFoodItem(index);
+            }
+
+            Destroy(productGrabbed);
+            productGrabbed = null;
+            if (dropText != null) dropText.gameObject.SetActive(false);
         }
-
-        Destroy(productGrabbed);
-        productGrabbed = null;
-
-        if (dropText != null) dropText.gameObject.SetActive(false);
     }
 
     public void GrabSound(GameObject productGrabbing)
     {
-        //Dependiendo del tag de product grabbing suena un sonidito 
         switch (productGrabbing.tag)
         {
             case "Plate":
-                grabPlate.Play();
+                if (grabPlate != null) grabPlate.Play();
                 break;
             case "Flour":
-                grabFlour.Play();
+                if (grabFlour != null) grabFlour.Play();
                 break;
             case "Eggs":
-                grabEggs.Play();
+                if (grabEggs != null) grabEggs.Play();
                 break;
             case "Sugar":
-                grabSugar.Play();
+                if (grabSugar != null) grabSugar.Play();
                 break;
             case "Butter":
-                grabButter.Play(); break;
-
+                if (grabButter != null) grabButter.Play();
+                break;
+            case "Chocolate":
+                if (grabChocolate != null) grabChocolate.Play();
+                break;
+            case "Honey":
+                if (grabHoney != null) grabHoney.Play();
+                break;
+            case "Muffin":
+                if (grabMuffin != null) grabMuffin.Play();
+                break;
+            case "Cookies":
+                if (grabCookies != null) grabCookies.Play();
+                break;
         }
-
-
     }
-
 }

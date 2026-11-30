@@ -9,9 +9,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 646818740322667244}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: Muffin
-  m_TagString: Untagged
+  m_TagString: Food
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -47,7 +47,7 @@ GameObject:
   - component: {fileID: 7719715785519313213}
   - component: {fileID: 1117676705946391329}
   - component: {fileID: 3740314703130544254}
-  m_Layer: 6
+  m_Layer: 11
   m_Name: Sphere
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -17793,7 +17793,7 @@ GameObject:
   - component: {fileID: 2777731183983902743}
   - component: {fileID: 4660896470209535549}
   - component: {fileID: 7791626355877342472}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: Cylinder
   m_TagString: Untagged
   m_Icon: {fileID: 0}

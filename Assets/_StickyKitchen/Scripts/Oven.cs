@@ -12,6 +12,7 @@ public class Oven : MonoBehaviour
     [Header("Referencias del Horno")]
     public Tray ovenTray;
     public OrderManager orderManager;
+    public GameObject materialLever;
 
 
     public bool orderCompleted = false;
@@ -41,6 +42,7 @@ public class Oven : MonoBehaviour
     void CloseOven()    //Se cierra la puerta (Paso 3)
     {
         AnimateDoor(initialRotation);
+        //materialLever.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOn();
     }
 
 
@@ -48,7 +50,8 @@ public class Oven : MonoBehaviour
     public void OpenOven()
     {
         AnimateDoor(finalRotation);
-        Invoke("ResetingTray", 1.0f); 
+        Invoke("ResetingTray", 1.0f);
+        //materialLever.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOff();
     }
 
     public void ResetingTray()

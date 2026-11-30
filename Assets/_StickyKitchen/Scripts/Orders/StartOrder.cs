@@ -1,34 +1,41 @@
+using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement; // Necesario si la pantalla de victoria es otra escena
+using UnityEngine.SceneManagement;
 
 public class StartOrder : MonoBehaviour
 {
+    [Header("Referencias")]
+    public TakeOrder playerTakeOrder;
+
     [Header("Órdenes de la UI")]
     public GameObject muffinOrder;
     public GameObject cookiesOrder;
 
     [Header("Progreso y Victoria")]
-    public int ordersToWin = 3;         
-    public GameObject victoryScreenUI;   
+    public int ordersToWin = 3;
+    public GameObject victoryScreenUI;
     private int completedOrdersCount = 0;
 
     public bool startMuffins;
     private bool startCookies;
 
-    [Header("Prefaba de entrega")]
+    [Header("Prefabs de entrega")]
     public GameObject plate;
     public GameObject muffin;
     public GameObject cookies;
 
+    [Header("Score")]
+    public GameObject scorePoints;
+    public float muffinPoints = 10;
+    public float cookiesPoints = 15;
 
-    private bool hasPlate = false;
-    private bool hasMuffinFood = false;
-    private bool hasCookiesFood = false;
+    public TextMeshProUGUI grabText;
+    public TextMeshProUGUI dropText;
 
     void Update()
     {
         CheckOrder();
-        VerifyDelivery();
+        //VerifyDelivery();
     }
 
     public void CheckOrder()
@@ -50,24 +57,24 @@ public class StartOrder : MonoBehaviour
         }
     }
 
-
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
-        {
-            VerifyDelivery();
-        }
+        //if (other.CompareTag("Player"))
+        //{
+        //    VerifyDelivery();
+        //}
     }
 
-
-    private void VerifyDelivery()
+    public void VerifyDelivery()
     {
         if (muffin.activeInHierarchy && plate.activeInHierarchy && startMuffins)
         {
+            if (scorePoints != null) scorePoints.GetComponent<Score>().AddPoints(muffinPoints);
             CompletedOrder(muffinOrder);
         }
         else if (cookies.activeInHierarchy && plate.activeInHierarchy && startCookies)
         {
+            if (scorePoints != null) scorePoints.GetComponent<Score>().AddPoints(cookiesPoints);
             CompletedOrder(cookiesOrder);
         }
     }
@@ -79,12 +86,27 @@ public class StartOrder : MonoBehaviour
         muffin.SetActive(false);
         cookies.SetActive(false);
 
+        startMuffins = false;
+        startCookies = false;
+
         completedOrdersCount++;
         Debug.Log("Pedidos completados: " + completedOrdersCount);
 
         if (completedOrdersCount >= ordersToWin)
         {
             WinGame();
+            return;
+        }
+
+        if (grabText != null) grabText.gameObject.SetActive(false);
+        if (dropText != null) dropText.gameObject.SetActive(false);
+
+
+        // Limpiamos la mano y los letreros de Grab/Drop del jugador
+        if (playerTakeOrder != null)
+        {
+            playerTakeOrder.ResetOrderTaking();
+            Debug.Log("No es null el playerTakeOrder");
         }
     }
 

@@ -4,6 +4,7 @@ public class Tray : MonoBehaviour
 {
     public GameObject[] foodItems; // Array to hold the food items on the tray
     public Vector3 initialPos;
+    public Vector3 finalPos;
 
 
 

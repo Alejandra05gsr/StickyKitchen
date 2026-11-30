@@ -1,51 +1,57 @@
 using UnityEngine;
 
-
 //Mueve palanca y llama la funcion de cocinar del horno
 public class OvenLever : MonoBehaviour
 {
     public GameObject[] objectMove;
-    public int syrupCount;
-    public int maxSyrupCount;
+    public int syrupCount = 0;
+    public int maxSyrupCount = 3;
 
-    public bool canInteract = true;
+    public bool isStuck = false;
+    private StuckInteractuable stuckVisual;
 
-
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        canInteract = true;
+        stuckVisual = GetComponent<StuckInteractuable>();
         syrupCount = 0;
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        StuckButton();
+        isStuck = false;
     }
 
     public void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Interactuable") && syrupCount < maxSyrupCount)
+        if ((other.CompareTag("Syrup")) && !isStuck)
         {
-            this.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOn();
             foreach (GameObject obj in objectMove)
             {
-                obj.GetComponent<ObjectMove>().StartMoving();
-                this.gameObject.GetComponent<OvenFood>().InteractOven(); //Se interactua con lo que pasará dentro del horno
+                if (obj != null) obj.GetComponent<ObjectMove>()?.StartMoving();
             }
+
+            GetComponent<OvenFood>()?.InteractOven();
             syrupCount++;
+
+            if (syrupCount > maxSyrupCount)
+            {
+                isStuck = true;
+                stuckVisual.StartStuckBlink();
+            }
+            else
+            {
+                stuckVisual.MaterialTurnOn();
+            }
         }
-    }
 
-
-    public void StuckButton()
-    {
-        if (syrupCount >= maxSyrupCount)
+        if (other.CompareTag("Water") && (isStuck))
         {
-            this.gameObject.GetComponent<StuckInteractuable>().Changematerial();
+            ResetButton();
         }
+
+
     }
 
-
+    public void ResetButton()
+    {
+        syrupCount = 0;
+        isStuck = false;
+        stuckVisual.MaterialTurnOff();
+    }
 }

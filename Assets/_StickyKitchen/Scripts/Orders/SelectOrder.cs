@@ -3,43 +3,30 @@ using UnityEngine;
 public class SelectOrder : MonoBehaviour
 {
     public GameObject componentSelected;
-
-    public Vector3 normalSize;
-    public Vector3 selectedSize;
-
     public float scaleFactor = 1.2f;
 
+    private Vector3 normalSize;
+    private Vector3 selectedSize;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    void Awake()
     {
-        //el tamaño normal se iguala al tamaño en escala del componente seleccionado, y el tamaño seleccionado se calcula multiplicando el tamaño normal por el factor de escala
+        if (componentSelected == null)
+            componentSelected = this.gameObject;
+
         normalSize = componentSelected.transform.localScale;
         selectedSize = normalSize * scaleFactor;
     }
 
-    // Update is called once per frame
-    void Update()
+    public void Highlight(bool isSelected)
     {
-        
+        componentSelected.transform.localScale = isSelected ? selectedSize : normalSize;
     }
 
-    public void OnTriggerEnter(Collider other) 
+    public void HideOrder()
     {
-        if (other.CompareTag("Player"))
-        {
-            componentSelected.transform.localScale = selectedSize;
-        }
+        // Restauramos escala por si la vuelves a activar en el futuro
+        componentSelected.transform.localScale = normalSize;
+        // Apagamos el objeto completo de la jerarquía
+        componentSelected.SetActive(false);
     }
-
-
-    public void OnTriggerExit(Collider other)
-    {
-        if (other.CompareTag("Player"))
-        {
-            componentSelected.transform.localScale = normalSize;
-        }
-
-    }
-
 }

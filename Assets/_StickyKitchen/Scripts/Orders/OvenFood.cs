@@ -44,10 +44,12 @@ public class OvenFood : MonoBehaviour
         //Prender el ingrediente de comida que se hizo
         if (flour.activeInHierarchy && sugar.activeInHierarchy && eggs.activeInHierarchy && honey.activeInHierarchy) //Muffins
         {
+            //harina, azucar, huevos y miel
             muffin.SetActive(true);
         }
         else if (flour.activeInHierarchy && butter.activeInHierarchy && eggs.activeInHierarchy && chocolate.activeInHierarchy) //Cookies
         {
+            //harina, mantequilla, huevos y chocolate
             cookies.SetActive(true);
         }
         else

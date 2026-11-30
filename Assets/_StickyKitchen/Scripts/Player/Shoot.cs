@@ -116,17 +116,25 @@ public class Shoot : MonoBehaviour
                 hit.collider.gameObject.GetComponent<Oven>()?.InteractOven();
             }
 
-            if (currentFluid == FluidType.Water && hit.collider.CompareTag("Syrup"))
+            if (currentFluid == FluidType.Water)
             {
-                hit.collider.gameObject.GetComponent<FluidArea>()?.DisapearFluid();
-                //Debug.Log("Desaparece Jarabe");
+                if (hit.collider.CompareTag("Syrup"))
+                {
+                    hit.collider.gameObject.GetComponent<FluidArea>()?.DisapearFluid();
+                }
+
+                // Si le disparamos agua directamente a un botón, lo restablece al instante
+                hit.collider.gameObject.GetComponent<Button>()?.ResetButton();
             }
 
-            //Seleccionar prefabs
             GameObject projectileToInstantiate = (currentFluid == FluidType.Water) ? waterProjectilePrefab : syrupProjectilePrefab;
             GameObject meshToInstantiate = (currentFluid == FluidType.Water) ? waterPrefab : syrupPrefab;
-            Instantiate(prefabInteractuableSyrup, hit.point, Quaternion.identity);
+            GameObject interactuableToInstantiate = (currentFluid == FluidType.Water) ? prefabInteractuableWater : prefabInteractuableSyrup;
 
+            if (interactuableToInstantiate != null)
+            {
+                Instantiate(interactuableToInstantiate, hit.point, Quaternion.identity);
+            }
 
             SpawnFluidMeshInstantly(meshToInstantiate, hit);
 

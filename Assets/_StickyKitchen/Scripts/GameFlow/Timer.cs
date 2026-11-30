@@ -42,7 +42,6 @@ public class Timer : MonoBehaviour
     void FinishTimer()
     {
         timerActive = false;
-        score.GetComponent<Score>().ShowFinishScreen(); 
         player.GetComponent<PlayerController>().enabled = false; 
     }
 

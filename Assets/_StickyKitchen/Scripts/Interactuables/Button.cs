@@ -3,63 +3,57 @@ using UnityEngine;
 public class Button : MonoBehaviour
 {
     public GameObject[] objectMove;
-    public int syrupCount;
-    public int maxSyrupCount;
+    public int syrupCount = 0;
+    public int maxSyrupCount = 3;
 
-    public bool canInteract = true;
+    public bool isStuck = false;
+    private StuckInteractuable stuckVisual;
 
-
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        canInteract = true;
+        stuckVisual = GetComponent<StuckInteractuable>();
         syrupCount = 0;
+        isStuck = false;
     }
-
-    // Update is called once per frame
-    void Update()
-    {
-        StuckButton();
-    }
-
-    //public void OnCollisionEnter(Collision collision)
-    //{
-    //    Debug.Log(collision.gameObject.name + " ha colisionado con el bot√≥n");
-
-    //    if (collision.gameObject.CompareTag ("Player") || collision.gameObject.CompareTag ("Interactuable")) //&& canInteract
-    //    {
-    //        //Realizar la acci√≥n mover
-    //        //Por cada objeto en el array de objetos a mover, llamar al m√©todo StartMoving() del script ObjectMove
-    //        foreach (GameObject obj in objectMove)
-    //        {
-    //            obj.GetComponent<ObjectMove>().StartMoving();
-    //        }
-    //    }
-    //}
-
-
 
     public void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Interactuable") && syrupCount < maxSyrupCount)
+        // Si toca JARABE (tag "Interactuable" o "Syrup") y NO est· atascado
+        if ((other.CompareTag("Syrup")) && !isStuck)
         {
-            this.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOn();
+
+            syrupCount++;
+
             foreach (GameObject obj in objectMove)
             {
-                obj.GetComponent<ObjectMove>().StartMoving();
+                if (obj != null) obj.GetComponent<ObjectMove>()?.StartMoving();
             }
-            syrupCount++;
+
+            if (syrupCount > maxSyrupCount)
+            {
+                isStuck = true;
+                stuckVisual.StartStuckBlink();
+            }
+            else
+            {
+                stuckVisual.MaterialTurnOn();
+            }
         }
-    }
 
-
-    public void StuckButton()
-    {
-        if (syrupCount >= maxSyrupCount)
+        // Si toca AGUA (tag "Water") mientras est· atascado (o encendido), se restablece
+        if (other.CompareTag("Water") && (isStuck))
         {
-            this.gameObject.GetComponent<StuckInteractuable>().Changematerial();
+            ResetButton();
         }
+
+
     }
 
-
+    public void ResetButton()
+    {
+        syrupCount = 0;
+        isStuck = false;
+        stuckVisual.MaterialTurnOff();
+        Debug.Log("BotÛn limpiado con agua y restablecido");
+    }
 }

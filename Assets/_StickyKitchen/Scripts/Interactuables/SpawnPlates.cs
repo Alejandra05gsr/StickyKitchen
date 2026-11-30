@@ -5,64 +5,71 @@ public class SpawnPlates : MonoBehaviour
     public GameObject plates;
     public Transform spawnPoint;
 
-    public int syrupCount;
-    public int maxSyrupCount;
-    int timerCount;
+    public int syrupCount = 0;
+    public int maxSyrupCount = 3;
 
+    public bool isStuck = false;
+    private StuckInteractuable stuckVisual;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        stuckVisual = GetComponent<StuckInteractuable>();
         syrupCount = 0;
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
+        isStuck = false;
     }
 
     public void SpawningPlates()
     {
         if (plates != null && spawnPoint != null)
         {
+            ButtonActive();
             Instantiate(plates, spawnPoint.position, spawnPoint.rotation);
+            if (syrupCount < maxSyrupCount)
+            {
+                Invoke("DesactiveButton", 0.5f);
+            }
+
         }
     }
-
-
-
-
-    //public void OnCollisionEnter(Collision collision)
-    //{
-    //    Debug.Log(collision.gameObject.name + " ha colisionado con el botón");
-
-    //    if (collision.gameObject.CompareTag("Player") || collision.gameObject.CompareTag("Syrup")) //&& canInteract
-    //    {
-    //        SpawningPlates();
-
-    //    }
-
-    //}
-
 
     public void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Interactuable") && syrupCount < maxSyrupCount)
+        if ((other.CompareTag("Syrup")) && !isStuck)
         {
+
             SpawningPlates();
             syrupCount++;
-            this.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOn();
+
+            if (syrupCount > maxSyrupCount)
+            {
+                isStuck = true;
+                stuckVisual.StartStuckBlink();
+            }
         }
-    }
 
-
-    public void StuckButton()
-    {
-        if (syrupCount >= maxSyrupCount)
+        if (other.CompareTag("Water") && (isStuck))
         {
-            this.gameObject.GetComponent<StuckInteractuable>().Changematerial();
+            ResetButton();
         }
+
+
     }
 
+    public void ButtonActive()
+    {
+        stuckVisual.MaterialTurnOn();
+    }
+
+    public void DesactiveButton()
+    {
+        stuckVisual.MaterialTurnOff();
+    }
+
+
+    public void ResetButton()
+    {
+        syrupCount = 0;
+        isStuck = false;
+        stuckVisual.MaterialTurnOff();
+    }
 }
