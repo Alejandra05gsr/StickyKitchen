@@ -25,6 +25,9 @@ TagManager:
   - OrderMuffin
   - OrderCookies
   - DeliverZone
+  - Muffin
+  - Cookies
+  - MovingPlatform
   layers:
   - Default
   - TransparentFX

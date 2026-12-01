@@ -29,7 +29,7 @@ public class OvenLever : MonoBehaviour
             GetComponent<OvenFood>()?.InteractOven();
             syrupCount++;
 
-            if (syrupCount > maxSyrupCount)
+            if (syrupCount >= maxSyrupCount)
             {
                 isStuck = true;
                 stuckVisual.StartStuckBlink();
@@ -38,11 +38,13 @@ public class OvenLever : MonoBehaviour
             {
                 stuckVisual.MaterialTurnOn();
             }
+
         }
 
         if (other.CompareTag("Water") && (isStuck))
         {
             ResetButton();
+
         }
 
 

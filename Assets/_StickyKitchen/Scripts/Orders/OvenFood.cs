@@ -23,6 +23,11 @@ public class OvenFood : MonoBehaviour
     public GameObject door;
     public Tray tray;
 
+    public GameObject score;
+    public float muffinCookedScore;
+    public float cookiesCookedScore;
+    public float failCookedScore;
+
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -46,19 +51,22 @@ public class OvenFood : MonoBehaviour
         {
             //harina, azucar, huevos y miel
             muffin.SetActive(true);
+            score.gameObject.GetComponent<Score>().AddPoints(muffinCookedScore);
         }
         else if (flour.activeInHierarchy && butter.activeInHierarchy && eggs.activeInHierarchy && chocolate.activeInHierarchy) //Cookies
         {
             //harina, mantequilla, huevos y chocolate
             cookies.SetActive(true);
+            score.gameObject.GetComponent<Score>().AddPoints(muffinCookedScore);
         }
         else
         {
             failCook.SetActive(true);
+            score.gameObject.GetComponent<Score>().RemovePoints(failCookedScore);
         }
 
         //limpiar el horno de los ingredientes
-        tray.DeactivateAllFoodItems(); //Duplicado?
+        tray.DeactivateAllFoodItems(); 
 
         finishCook = true;
     }

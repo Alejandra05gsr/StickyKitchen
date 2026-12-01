@@ -24,7 +24,7 @@ public class SpawnPlates : MonoBehaviour
         {
             ButtonActive();
             Instantiate(plates, spawnPoint.position, spawnPoint.rotation);
-            if (syrupCount < maxSyrupCount)
+            if (syrupCount >= maxSyrupCount)
             {
                 Invoke("DesactiveButton", 0.5f);
             }

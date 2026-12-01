@@ -1,3 +1,4 @@
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class Button : MonoBehaviour
@@ -29,7 +30,7 @@ public class Button : MonoBehaviour
                 if (obj != null) obj.GetComponent<ObjectMove>()?.StartMoving();
             }
 
-            if (syrupCount > maxSyrupCount)
+            if (syrupCount >= maxSyrupCount)
             {
                 isStuck = true;
                 stuckVisual.StartStuckBlink();
@@ -38,12 +39,15 @@ public class Button : MonoBehaviour
             {
                 stuckVisual.MaterialTurnOn();
             }
+
+
         }
 
         // Si toca AGUA (tag "Water") mientras está atascado (o encendido), se restablece
         if (other.CompareTag("Water") && (isStuck))
         {
             ResetButton();
+
         }
 
 

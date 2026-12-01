@@ -10,8 +10,8 @@ public class FluidArea : MonoBehaviour
     public FluidAreaType areaType = FluidAreaType.Water;
 
     [Header("Desaparición del Agua")]
-    [SerializeField] private float waterDuration = 4f;    // Tiempo que dura el agua estática
-    [SerializeField] private float fadeOutDuration = 2f; // Tiempo que tarda en secarse/desaparecer
+    [SerializeField] private float waterDuration = 4f;
+    [SerializeField] private float fadeOutDuration = 2f;
 
     private Renderer fluidRenderer;
     private Material fluidMaterial;
@@ -27,24 +27,18 @@ public class FluidArea : MonoBehaviour
 
     private void Start()
     {
-        // El agua se autodestruye con el tiempo; el jarabe NO (permanece infinito)
+        // El agua se seca con el tiempo; el jarabe permanece hasta que lo limpien con agua
         if (areaType == FluidAreaType.Water)
         {
             StartCoroutine(DisappearWaterRoutine());
         }
     }
 
-    /// <summary>
-    /// Destruye el objeto inmediatamente (usado por la limpieza de Agua sobre Jarabe)
-    /// </summary>
     public void DisapearFluid()
     {
-        Destroy(gameObject);
+        Destroy(this.gameObject);
     }
 
-    /// <summary>
-    /// Transición de desaparición progresiva para el agua
-    /// </summary>
     private IEnumerator DisappearWaterRoutine()
     {
         yield return new WaitForSeconds(waterDuration);

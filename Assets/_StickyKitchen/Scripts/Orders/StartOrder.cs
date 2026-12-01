@@ -32,6 +32,8 @@ public class StartOrder : MonoBehaviour
     public TextMeshProUGUI grabText;
     public TextMeshProUGUI dropText;
 
+    public DeliverZone[] deliverZones;
+
     void Update()
     {
         CheckOrder();
@@ -107,6 +109,14 @@ public class StartOrder : MonoBehaviour
         {
             playerTakeOrder.ResetOrderTaking();
             Debug.Log("No es null el playerTakeOrder");
+        }
+
+        if (deliverZones != null)
+        {
+            foreach (DeliverZone zone in deliverZones)
+            {
+                if (zone != null) zone.DeliverFood();
+            }
         }
     }
 

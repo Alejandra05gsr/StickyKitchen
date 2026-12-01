@@ -43,7 +43,6 @@ public class SendCancelOrder : MonoBehaviour
             }
 
 
-
         }
 
         // Si toca AGUA (tag "Water") mientras está atascado (o encendido), se restablece

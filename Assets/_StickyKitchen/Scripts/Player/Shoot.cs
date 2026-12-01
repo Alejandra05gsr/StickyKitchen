@@ -133,7 +133,8 @@ public class Shoot : MonoBehaviour
 
             if (interactuableToInstantiate != null)
             {
-                Instantiate(interactuableToInstantiate, hit.point, Quaternion.identity);
+                GameObject triggerPulse = Instantiate(interactuableToInstantiate, hit.point, Quaternion.identity);
+                Destroy(triggerPulse, 0.15f);
             }
 
             SpawnFluidMeshInstantly(meshToInstantiate, hit);
@@ -162,19 +163,27 @@ public class Shoot : MonoBehaviour
     {
         if (meshPrefab == null) return;
 
-        if (currentFluid == FluidType.Water)
+        Collider[] hitColliders = Physics.OverlapSphere(hit.point, 0.35f);
+        foreach (var col in hitColliders)
         {
-            Collider[] hitColliders = Physics.OverlapSphere(hit.point, 0.5f);
-            foreach (var col in hitColliders)
+            if (currentFluid == FluidType.Water)
             {
+                // El agua limpia el jarabe que toque
                 if (col.CompareTag("Syrup") || col.GetComponent<FluidArea>()?.areaType == FluidArea.FluidAreaType.Syrup)
                 {
                     col.GetComponent<FluidArea>()?.DisapearFluid();
                 }
             }
+            else if (currentFluid == FluidType.Syrup)
+            {
+                // Si ya hay un charco de jarabe justo en ese punto, no encimamos otro
+                if (col.GetComponent<FluidArea>()?.areaType == FluidArea.FluidAreaType.Syrup)
+                {
+                    return;
+                }
+            }
         }
 
-        // Calcular posición y rotación pegada a la superficie
         Vector3 spawnPosition = hit.point + hit.normal * 0.02f;
         Vector3 forward = Vector3.ProjectOnPlane(cameraTransform != null ? cameraTransform.forward : transform.forward, hit.normal).normalized;
         if (forward == Vector3.zero)
@@ -184,15 +193,13 @@ public class Shoot : MonoBehaviour
 
         Quaternion rotation = Quaternion.LookRotation(forward, hit.normal);
 
-        // Instanciar charco en el frame exacto del clic
         GameObject spawnedFluid = Instantiate(meshPrefab, spawnPosition, rotation);
+        SetLayerRecursively(spawnedFluid, LayerMask.NameToLayer("Ignore Raycast"));
         foreach (Renderer meshRenderer in spawnedFluid.GetComponentsInChildren<Renderer>()) meshRenderer.enabled = false;
 
-        // EMPARENTAR INMEDIATAMENTE si es un mueble/objeto móvil
         if (hit.collider != null && (hit.collider.CompareTag("Interactuable") || hit.collider.CompareTag("Oven")))
         {
             spawnedFluid.transform.SetParent(hit.collider.transform, true);
-            Debug.Log("Charco emparentado instantáneamente a: " + hit.collider.name);
         }
     }
 
@@ -215,38 +222,28 @@ public class Shoot : MonoBehaviour
                     cameraTransform != null ? cameraTransform.forward : transform.forward);
 
         int playerLayer = LayerMask.NameToLayer("Player");
-        LayerMask finalMask = layerMask & ~(1 << playerLayer);
+        int ignoreLayer = LayerMask.NameToLayer("Ignore Raycast");
+        LayerMask finalMask = layerMask & ~(1 << playerLayer) & ~(1 << ignoreLayer);
 
-        bool hasHit = Physics.Raycast(ray, out hit, raycastDistance, finalMask);
+        // QueryTriggerInteraction.Ignore hace que el rayo atraviese cualquier Collider marcado como Is Trigger
+        bool hasHit = Physics.Raycast(ray, out hit, raycastDistance, finalMask, QueryTriggerInteraction.Ignore);
 
-        if (hasHit)
+        // Si por alguna razón el charco tiene un Collider normal (no trigger), seguimos buscando detrás de él
+        if (hasHit && (hit.collider.GetComponent<FluidArea>() != null || hit.collider.GetComponentInParent<FluidArea>() != null))
         {
+            RaycastHit[] allHits = Physics.RaycastAll(ray, raycastDistance, finalMask, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(allHits, (a, b) => a.distance.CompareTo(b.distance));
 
-            Color rayColor = Color.green;
-
-            if (hit.collider.CompareTag("Syrup"))
+            hasHit = false;
+            foreach (RaycastHit h in allHits)
             {
-                rayColor = new Color(0.6f, 0.3f, 0f); // Marrón / Naranja para Jarabe
+                if (h.collider.GetComponent<FluidArea>() == null && h.collider.GetComponentInParent<FluidArea>() == null)
+                {
+                    hit = h;
+                    hasHit = true;
+                    break;
+                }
             }
-            else if (hit.collider.CompareTag("Water"))
-            {
-                rayColor = Color.cyan; // Azul para Agua
-            }
-            else if (hit.collider.CompareTag("Interactuable") || hit.collider.CompareTag("Oven"))
-            {
-                rayColor = Color.yellow; // Amarillo para objetos interactuables
-            }
-
-            // Dibuja la línea desde la cámara/arma hasta el punto exacto de impacto
-            Debug.DrawLine(ray.origin, hit.point, rayColor, 1.5f);
-
-            // Opcional: Pinta una pequeña cruz roja en el punto exacto donde va a spawnear el charco
-            Debug.DrawRay(hit.point, hit.normal * 0.5f, Color.red, 1.5f);
-        }
-        else
-        {
-            // Línea roja hasta la distancia máxima si no apunta a nada
-            Debug.DrawLine(ray.origin, ray.origin + ray.direction * raycastDistance, Color.red, 0.5f);
         }
 
         return hasHit;
@@ -351,4 +348,16 @@ public class Shoot : MonoBehaviour
         if (waterShader != null) waterShader.GetComponent<Renderer>().material.SetFloat("_Fill", currentWaterShader);
         if (syrupShader != null) syrupShader.GetComponent<Renderer>().material.SetFloat("_Fill", currentSyrupShader);
     }
+
+    private void SetLayerRecursively(GameObject obj, int newLayer)
+    {
+        if (newLayer < 0) return;
+        obj.layer = newLayer;
+        foreach (Transform child in obj.transform)
+        {
+            SetLayerRecursively(child.gameObject, newLayer);
+        }
+    }
+
+
 }

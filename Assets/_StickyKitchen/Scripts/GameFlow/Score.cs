@@ -9,8 +9,6 @@ public class Score : MonoBehaviour
     public float totalPoints;
 
 
-
-
     void Start()
     {
         StartPoints();
@@ -40,6 +38,12 @@ public class Score : MonoBehaviour
     public void RemovePoints(float points)
     {
         totalPoints -= points;
+
+        if (totalPoints < 0)
+        {
+            totalPoints = 0;
+        }
+
         UpdateUIPoints();
     }
 
