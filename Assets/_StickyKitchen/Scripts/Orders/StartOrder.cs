@@ -17,7 +17,7 @@ public class StartOrder : MonoBehaviour
     private int completedOrdersCount = 0;
 
     public bool startMuffins;
-    private bool startCookies;
+    public bool startCookies;
 
     [Header("Prefabs de entrega")]
     public GameObject plate;
@@ -33,6 +33,8 @@ public class StartOrder : MonoBehaviour
     public TextMeshProUGUI dropText;
 
     public DeliverZone[] deliverZones;
+
+    public AudioSource bellSound;
 
     void Update()
     {
@@ -92,6 +94,7 @@ public class StartOrder : MonoBehaviour
         startCookies = false;
 
         completedOrdersCount++;
+        bellSound.Play();
         Debug.Log("Pedidos completados: " + completedOrdersCount);
 
         if (completedOrdersCount >= ordersToWin)
@@ -131,4 +134,6 @@ public class StartOrder : MonoBehaviour
     {
         SceneManager.LoadScene(3);
     }
+
+
 }

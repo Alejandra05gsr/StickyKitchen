@@ -10,6 +10,12 @@ public class Button : MonoBehaviour
     public bool isStuck = false;
     private StuckInteractuable stuckVisual;
 
+    public AudioSource buttonSound;
+    public AudioSource buttonStuckSound;
+
+    public AudioSource leverSound;
+    public AudioSource leverStuckSound;
+
     void Start()
     {
         stuckVisual = GetComponent<StuckInteractuable>();
@@ -33,11 +39,29 @@ public class Button : MonoBehaviour
             if (syrupCount >= maxSyrupCount)
             {
                 isStuck = true;
+
+                if (this.gameObject.CompareTag("Button"))
+                {
+                    buttonStuckSound.Play();
+                }
+                else
+                {
+                    leverStuckSound.Play();
+                }
                 stuckVisual.StartStuckBlink();
             }
             else
             {
-                stuckVisual.MaterialTurnOn();
+                if(this.gameObject.CompareTag("Button"))
+                {
+                    buttonSound.Play();
+                }
+                else
+                {
+                    leverSound.Play();
+                }
+
+                    stuckVisual.MaterialTurnOn();
             }
 
 

@@ -4,7 +4,8 @@ public class DeliverZone : MonoBehaviour
 {
     public Transform deliverZone;
     public GameObject prefabPlate;
-    public GameObject prefabFood;
+    public GameObject prefabMuffin;
+    public GameObject prefabCookies;
     public AudioSource putPlate;
 
     public void OnTriggerEnter(Collider other)
@@ -16,17 +17,24 @@ public class DeliverZone : MonoBehaviour
             Destroy(other.gameObject);
         }
 
-        if ((other.CompareTag("Food") || other.CompareTag("Muffin") || other.CompareTag("Cookies"))
-            && prefabFood != null && !prefabFood.activeInHierarchy)
+        if ((other.CompareTag("Muffin"))
+            && prefabMuffin != null && !prefabMuffin.activeInHierarchy)
         {
-            prefabFood.SetActive(true);
+            prefabMuffin.SetActive(true);
+            Destroy(other.gameObject);
+        }
+        else if ((other.CompareTag("Cookies"))
+            && prefabCookies != null && !prefabCookies.activeInHierarchy)
+        {
+            prefabCookies.SetActive(true);
             Destroy(other.gameObject);
         }
     }
 
     public void DeliverFood()
     {
-        if (prefabFood != null) prefabFood.SetActive(false);
+        if (prefabMuffin != null) prefabMuffin.SetActive(false);
+        if (prefabCookies != null) prefabCookies.SetActive(false);
         if (prefabPlate != null) prefabPlate.SetActive(false);
     }
 }

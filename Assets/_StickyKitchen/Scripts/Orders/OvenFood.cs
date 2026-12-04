@@ -1,86 +1,90 @@
 using UnityEngine;
-using System.Collections;
 
 public class OvenFood : MonoBehaviour
 {
     [Header("Ingredientes")]
     public GameObject flour, sugar, butter, eggs, chocolate, honey;
 
-    [Header("Comida")]
-    public GameObject muffin;
-    public GameObject cookies;
-    public GameObject failCook;
+    [Header("Prefabs de Comida")]
+    public GameObject muffinPrefab;
+    public GameObject cookiesPrefab;
+    public GameObject failCookPrefab;
+    public Transform foodSpawnPoint;
+    public GameObject currentBaked;
 
-    [Header("Cerrar Puerta")]
-    public Vector3 initialRotation;
-    public Vector3 finalRotation;
-    public float rotationSpeed = 2f;
-    public GameObject rotationPoint;
-    private bool isMoving = false;
-
-    public bool finishCook = false;
-
+    [Header("Referencias")]
     public GameObject door;
     public Tray tray;
-
     public GameObject score;
     public float muffinCookedScore;
     public float cookiesCookedScore;
     public float failCookedScore;
 
+    public bool finishCook = false;
+    private bool isCooking = false;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
-
-
-    public void Cook() //Cocina el postre
+    public void Cook()
     {
         if (finishCook) return;
 
-        //Prender el ingrediente de comida que se hizo
-        if (flour.activeInHierarchy && sugar.activeInHierarchy && eggs.activeInHierarchy && honey.activeInHierarchy) //Muffins
+        GameObject prefabToSpawn = null;
+
+        if (flour.activeInHierarchy && sugar.activeInHierarchy && eggs.activeInHierarchy && honey.activeInHierarchy
+            && !butter.activeInHierarchy && !chocolate.activeInHierarchy)
         {
-            //harina, azucar, huevos y miel
-            muffin.SetActive(true);
-            score.gameObject.GetComponent<Score>().AddPoints(muffinCookedScore);
+            prefabToSpawn = muffinPrefab;
+            if (score != null) score.GetComponent<Score>().AddPoints(muffinCookedScore);
         }
-        else if (flour.activeInHierarchy && butter.activeInHierarchy && eggs.activeInHierarchy && chocolate.activeInHierarchy) //Cookies
+        else if (flour.activeInHierarchy && butter.activeInHierarchy && eggs.activeInHierarchy && chocolate.activeInHierarchy
+            && !sugar.activeInHierarchy && !honey.activeInHierarchy)
         {
-            //harina, mantequilla, huevos y chocolate
-            cookies.SetActive(true);
-            score.gameObject.GetComponent<Score>().AddPoints(muffinCookedScore);
+            prefabToSpawn = cookiesPrefab;
+            if (score != null) score.GetComponent<Score>().AddPoints(cookiesCookedScore);
         }
         else
         {
-            failCook.SetActive(true);
-            score.gameObject.GetComponent<Score>().RemovePoints(failCookedScore);
+            prefabToSpawn = failCookPrefab;
+            if (score != null) score.GetComponent<Score>().RemovePoints(failCookedScore);
         }
 
-        //limpiar el horno de los ingredientes
-        tray.DeactivateAllFoodItems(); 
+        if (prefabToSpawn != null && foodSpawnPoint != null)
+        {
+            currentBaked = Instantiate(prefabToSpawn, foodSpawnPoint.position, foodSpawnPoint.rotation);
+            if (tray != null)
+            {
+                currentBaked.transform.SetParent(tray.transform, true);
+            }
+        }
+
+        if (tray != null)
+        {
+            tray.DeactivateAllFoodItems();
+        }
 
         finishCook = true;
+        isCooking = false;
     }
 
-    public void InteractOven() //Se inicia con este al darle a la palanca
+    public void InteractOven()
     {
-        if (isMoving) return;
+        // Si ya hay comida horneada sin recoger o está horneando, no permite iniciar
+        if (currentBaked != null || isCooking) return;
 
         finishCook = false;
+        isCooking = true;
 
-        door.GetComponent<Oven>().InteractOven(); //Se mueve la puerta del horno
-        Invoke("Cook", 3.0f); //Se activa el postre
+        if (door != null)
+        {
+            door.GetComponent<Oven>().InteractOven();
+        }
+        Invoke("Cook", 3.0f);
     }
 
-
-   
+    public void ClearBaked(GameObject grabbedObject)
+    {
+        if (currentBaked != null && currentBaked == grabbedObject)
+        {
+            currentBaked = null;
+        }
+    }
 }

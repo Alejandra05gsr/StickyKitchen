@@ -6,6 +6,8 @@ public class Tray : MonoBehaviour
     public Vector3 initialPos;
     public Vector3 finalPos;
 
+    public AudioSource traySound;
+
 
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -58,6 +60,7 @@ public class Tray : MonoBehaviour
 
     public void ResetTrayPosition()
     {
+        traySound.Play();
         this.transform.position = initialPos;
     }
 

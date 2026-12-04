@@ -15,6 +15,7 @@ public class StuckInteractuable : MonoBehaviour
     private Renderer rend;
     private Tween currentTween;
 
+
     void Awake()
     {
         rend = GetComponent<Renderer>();

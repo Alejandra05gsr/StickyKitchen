@@ -11,6 +11,9 @@ public class SpawnPlates : MonoBehaviour
     public bool isStuck = false;
     private StuckInteractuable stuckVisual;
 
+    public AudioSource buttonSound;
+    public AudioSource buttonStuckSound;
+
     void Start()
     {
         stuckVisual = GetComponent<StuckInteractuable>();
@@ -40,15 +43,24 @@ public class SpawnPlates : MonoBehaviour
             SpawningPlates();
             syrupCount++;
 
+
+
             if (syrupCount > maxSyrupCount)
             {
                 isStuck = true;
+                buttonStuckSound.Play();
                 stuckVisual.StartStuckBlink();
+            }
+            else
+            {
+                buttonSound.Play();
+                stuckVisual.MaterialTurnOn();
             }
         }
 
         if (other.CompareTag("Water") && (isStuck))
         {
+            buttonSound.Play();
             ResetButton();
         }
 

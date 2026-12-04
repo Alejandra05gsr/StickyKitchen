@@ -14,6 +14,11 @@ public class Oven : MonoBehaviour
     public OrderManager orderManager;
     public GameObject materialLever;
 
+    [Header("Oven Sounds")]
+    public AudioSource ovenOpenSound;
+    public AudioSource ovenCloseSound;
+    public AudioSource ovenCookSound;
+
 
     public bool orderCompleted = false;
  
@@ -41,7 +46,9 @@ public class Oven : MonoBehaviour
 
     void CloseOven()    //Se cierra la puerta (Paso 3)
     {
+        ovenCloseSound.Play();
         AnimateDoor(initialRotation);
+        Invoke("BellSound", 1.0f);
         //materialLever.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOn();
     }
 
@@ -49,8 +56,10 @@ public class Oven : MonoBehaviour
 
     public void OpenOven()
     {
+        ovenOpenSound.Play();
         AnimateDoor(finalRotation);
         Invoke("ResetingTray", 1.0f);
+
         //materialLever.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOff();
     }
 
@@ -59,6 +68,10 @@ public class Oven : MonoBehaviour
         ovenTray.ResetTrayPosition();
     }
 
+    public void BellSound()
+    {
+        ovenCookSound.Play();
+    }
 
 
     //Se abre la puerta (Paso 1)

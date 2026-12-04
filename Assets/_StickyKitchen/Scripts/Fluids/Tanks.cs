@@ -6,6 +6,9 @@ public class Tanks : MonoBehaviour
     public Shoot playerShoot;
     public int typeTank;
 
+    public AudioSource rechargeWaterSound;
+    public AudioSource rechargeSyrupSound;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -36,10 +39,12 @@ public class Tanks : MonoBehaviour
         if (other.CompareTag("WaterAmmo") && typeTank == 0)
         {
             playerShoot.UpdateAmmoWater();
+            rechargeWaterSound.Play();
         }
         else if (other.CompareTag("SyrupAmmo") && typeTank == 1)
         {
             playerShoot.UpdateAmmoSyrup();
+            rechargeSyrupSound.Play();
         }
     }
 

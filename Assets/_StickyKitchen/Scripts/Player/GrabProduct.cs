@@ -19,8 +19,11 @@ public class GrabProduct : MonoBehaviour
     public OrderManager orderManager;
     public Tray tray;
 
+    public OvenFood ovenFood;
+
     [Header("Sonidos al agarrar")]
     public AudioSource grabPlate, grabFlour, grabEggs, grabSugar, grabButter, grabChocolate, grabHoney, grabMuffin, grabCookies;
+    public AudioSource dropFlour, dropEggs, dropSugar, dropButter, dropChocolate, dropHoney, dropMuffin, dropCookies;
 
     void Update()
     {
@@ -46,7 +49,11 @@ public class GrabProduct : MonoBehaviour
             {
                 if (isNearOven && IsIngredient(productGrabbed))
                 {
-                    DeliverProduct();
+                    // Solo permite meter el ingrediente si no hay comida horneada pendiente en el horno
+                    if (ovenFood == null || ovenFood.currentBaked == null)
+                    {
+                        DeliverProduct();
+                    }
                 }
                 else
                 {
@@ -102,7 +109,7 @@ public class GrabProduct : MonoBehaviour
             return;
         }
 
-        if (other.gameObject.layer == 11 && productGrabbed == null && other.gameObject.activeInHierarchy)
+        if (other.gameObject.layer == 11 && !other.CompareTag("FailCook") && productGrabbed == null && other.gameObject.activeInHierarchy)
         {
             nearbyProduct = other.gameObject;
             ShowGrabText();
@@ -116,7 +123,7 @@ public class GrabProduct : MonoBehaviour
             isNearOven = true;
         }
 
-        if (other.gameObject.layer == 11 && productGrabbed == null && nearbyProduct == null && other.gameObject.activeInHierarchy)
+        if (other.gameObject.layer == 11 && !other.CompareTag("FailCook") && productGrabbed == null && nearbyProduct == null && other.gameObject.activeInHierarchy)
         {
             nearbyProduct = other.gameObject;
             ShowGrabText();
@@ -148,6 +155,11 @@ public class GrabProduct : MonoBehaviour
     {
         productGrabbed = targetProduct;
 
+        if (ovenFood != null)
+        {
+            ovenFood.ClearBaked(targetProduct);
+        }
+
         Product prodScript = productGrabbed.GetComponent<Product>();
         if (prodScript != null)
         {
@@ -176,6 +188,7 @@ public class GrabProduct : MonoBehaviour
     {
         if (productGrabbed == null) return;
 
+        DropSound(productGrabbed);
         productGrabbed.transform.SetParent(null);
 
         Collider[] colliders = productGrabbed.GetComponentsInChildren<Collider>();
@@ -192,6 +205,8 @@ public class GrabProduct : MonoBehaviour
     {
         if (productGrabbed == null) return;
 
+        if (ovenFood != null && ovenFood.currentBaked != null) return;
+
         int index = GetIngredientIndexByTag(productGrabbed.tag);
 
         if (index != -1)
@@ -205,6 +220,7 @@ public class GrabProduct : MonoBehaviour
             {
                 tray.ActivateFoodItem(index);
             }
+
 
             Destroy(productGrabbed);
             productGrabbed = null;
@@ -242,6 +258,37 @@ public class GrabProduct : MonoBehaviour
                 break;
             case "Cookies":
                 if (grabCookies != null) grabCookies.Play();
+                break;
+        }
+    }
+
+    public void DropSound(GameObject productGrabbing)
+    {
+        switch (productGrabbing.tag)
+        {
+            case "Flour":
+                if (dropFlour != null) dropFlour.Play();
+                break;
+            case "Eggs":
+                if (dropEggs != null) dropEggs.Play();
+                break;
+            case "Sugar":
+                if (dropSugar != null) dropSugar.Play();
+                break;
+            case "Butter":
+                if (dropButter != null) dropButter.Play();
+                break;
+            case "Chocolate":
+                if (dropChocolate != null) dropChocolate.Play();
+                break;
+            case "Honey":
+                if (dropHoney != null) dropHoney.Play();
+                break;
+            case "Muffin":
+                if (dropMuffin != null) dropMuffin.Play();
+                break;
+            case "Cookies":
+                if (dropCookies != null) dropCookies.Play();
                 break;
         }
     }

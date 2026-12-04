@@ -10,6 +10,10 @@ public class SendCancelOrder : MonoBehaviour
     private StuckInteractuable stuckVisual;
     public GameObject startOrder;
 
+    public AudioSource buttonSound;
+    public AudioSource buttonStuckSound;
+
+
     void Start()
     {
         stuckVisual = GetComponent<StuckInteractuable>();
@@ -35,11 +39,14 @@ public class SendCancelOrder : MonoBehaviour
             if (syrupCount > maxSyrupCount)
             {
                 isStuck = true;
+                buttonStuckSound.Play();
                 stuckVisual.StartStuckBlink();
             }
             else
             {
+                buttonSound.Play();
                 stuckVisual.MaterialTurnOn();
+                Invoke("BellSound", 0.5f);
             }
 
 
@@ -53,6 +60,8 @@ public class SendCancelOrder : MonoBehaviour
 
 
     }
+
+
 
     public void SendOrder()
     {

@@ -28,6 +28,9 @@ TagManager:
   - Muffin
   - Cookies
   - MovingPlatform
+  - Button
+  - Lever
+  - FailCook
   layers:
   - Default
   - TransparentFX
@@ -46,8 +49,8 @@ TagManager:
   - Player
   - Interactuable
   - Liquid
-  - 
-  - 
+  - Recharge
+  - Pilares
   - 
   - 
   - 

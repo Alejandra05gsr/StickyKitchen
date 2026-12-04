@@ -57,6 +57,11 @@ public class Shoot : MonoBehaviour
     public int CurrentSyrupAmmo => currentSyrupAmmo;
     public FluidType CurrentFluid => currentFluid;
 
+    public AudioSource shootWaterSound;
+    public AudioSource shootSyrupSound;
+
+    private AudioSource shooting;
+
     private void Start()
     {
         ReloadAllAmmo();
@@ -122,6 +127,15 @@ public class Shoot : MonoBehaviour
                 {
                     hit.collider.gameObject.GetComponent<FluidArea>()?.DisapearFluid();
                 }
+
+                //if (hit.collider.CompareTag("FailCook"))
+                //{
+                //    Destroy(hit.collider.gameObject);
+                //}
+                //else if (hit.collider.transform.root.CompareTag("FailCook"))
+                //{
+                //    Destroy(hit.collider.transform.root.gameObject);
+                //}
 
                 // Si le disparamos agua directamente a un botón, lo restablece al instante
                 hit.collider.gameObject.GetComponent<Button>()?.ResetButton();
@@ -299,6 +313,11 @@ public class Shoot : MonoBehaviour
     public void ToggleFluidType()
     {
         currentFluid = (currentFluid == FluidType.Water) ? FluidType.Syrup : FluidType.Water;
+        if (shootWaterSound != null && shootSyrupSound != null)
+        {
+            shooting = (currentFluid == FluidType.Water) ? shootWaterSound : shootSyrupSound;
+        }
+
         Debug.Log("Fluido cambiado a: " + currentFluid);
     }
 

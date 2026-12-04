@@ -91,9 +91,9 @@ public class InteractableDoors : MonoBehaviour
 
     public void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag("Syrup") || collision.gameObject.CompareTag("Water"))
+        if (collision.gameObject.CompareTag("Syrup"))
         {
-            collision.gameObject.SetActive(false);
+            InteractFurniture();
         }
     }
 
