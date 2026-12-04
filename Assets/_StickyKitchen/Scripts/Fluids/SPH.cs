@@ -59,7 +59,23 @@ public class SPH : MonoBehaviour
     public Bounds SimulationBounds => new Bounds(boxCenter, boxSize);
     public bool IsReady => runtimeShader != null && _particlesBuffer != null && _particlesBuffer.IsValid();
 
+    private const int ParticleStride = 44;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ImpactData
+    {
+        public Vector4 plane;
+        public Vector4 normalAndExpiry;
+    }
+
     private ComputeShader runtimeShader;
+    private ComputeBuffer impactBuffer;
+    private ImpactData[] impactUpload;
+    private Particle[] snapshot;
+    private int snapshotCount;
+    private bool readbackPending;
+    private float nextReadback;
+    private int removalKernel;
     private ComputeBuffer argsBuffer;
     private Particle[] upload;
     private readonly uint[] args = new uint[5];
@@ -82,7 +98,10 @@ public class SPH : MonoBehaviour
         int capacity = Mathf.Max(1, maxParticles);
         upload = new Particle[capacity];
 
-        _particlesBuffer = new ComputeBuffer(capacity, 44);
+        impactUpload = new ImpactData[capacity];
+        snapshot = new Particle[capacity];
+        impactBuffer = new ComputeBuffer(capacity, 32);
+        _particlesBuffer = new ComputeBuffer(capacity, ParticleStride);
         _particlesBuffer.SetData(upload);
 
         // Cada liquido necesita su propia instancia del Compute Shader.
@@ -91,10 +110,14 @@ public class SPH : MonoBehaviour
         densityKernel = runtimeShader.FindKernel("ComputeDensityPressure");
         forceKernel = runtimeShader.FindKernel("ComputeForces");
         integrateKernel = runtimeShader.FindKernel("Integrate");
+        removalKernel = runtimeShader.FindKernel("RemoveParticles");
 
         runtimeShader.SetBuffer(densityKernel, "_particles", _particlesBuffer);
         runtimeShader.SetBuffer(forceKernel, "_particles", _particlesBuffer);
         runtimeShader.SetBuffer(integrateKernel, "_particles", _particlesBuffer);
+        runtimeShader.SetBuffer(integrateKernel, "_impacts", impactBuffer);
+        runtimeShader.SetBuffer(removalKernel, "_particles", _particlesBuffer);
+        runtimeShader.SetBuffer(removalKernel, "_impacts", impactBuffer);
 
         if (particleMesh != null && material != null)
         {
@@ -115,7 +138,8 @@ public class SPH : MonoBehaviour
         }
     }
 
-    public int Emit(Vector3 point, Vector3 normal, Vector3 velocity, int amount)
+    public int Emit(Vector3 point, Vector3 normal, Vector3 velocity, int amount,
+        float surfaceRadius = 0f, float lifetime = 0f)
     {
         if (!isActiveAndEnabled || !IsReady || amount <= 0) return 0;
 
@@ -161,12 +185,20 @@ public class SPH : MonoBehaviour
 
         // Copiar solamente las particulas nuevas.
         int first = Mathf.Min(count, upload.Length - writeIndex);
+        ImpactData impact = new ImpactData
+        {
+            plane = new Vector4(point.x, point.y, point.z, surfaceRadius),
+            normalAndExpiry = new Vector4(n.x, n.y, n.z, lifetime > 0f ? Time.time + lifetime : float.MaxValue)
+        };
+        for (int i = 0; i < count; i++) impactUpload[i] = impact;
 
         _particlesBuffer.SetData(upload, 0, writeIndex, first);
+        impactBuffer.SetData(impactUpload, 0, writeIndex, first);
 
         if (count > first)
         {
             _particlesBuffer.SetData(upload, first, 0, count - first);
+            impactBuffer.SetData(impactUpload, first, 0, count - first);
         }
 
         writeIndex = (writeIndex + count) % upload.Length;
@@ -219,6 +251,7 @@ public class SPH : MonoBehaviour
         runtimeShader.SetFloat("sphereRadius", collisionSphere != null ? Mathf.Abs(collisionSphere.lossyScale.x) * 0.5f : 0f);
 
         int groups = Mathf.CeilToInt(ActiveParticleCount / 100f);
+        DispatchRemoval(Vector3.zero, 0f, groups);
 
         for (int step = 0; step < substeps; step++)
         {
@@ -226,8 +259,62 @@ public class SPH : MonoBehaviour
             runtimeShader.Dispatch(forceKernel, groups, 1, 1);
             runtimeShader.Dispatch(integrateKernel, groups, 1, 1);
         }
+
+        if (SystemInfo.supportsAsyncGPUReadback && !readbackPending && Time.time >= nextReadback)
+        {
+            readbackPending = true;
+            nextReadback = Time.time + 0.08f;
+            AsyncGPUReadback.Request(_particlesBuffer, ActiveParticleCount * ParticleStride, 0, UpdateSnapshot);
+        }
     }
 
+
+    public void RemoveNear(Vector3 point, float radius)
+    {
+        if (!IsReady || ActiveParticleCount == 0 || radius <= 0f) return;
+
+        DispatchRemoval(point, radius, Mathf.CeilToInt(ActiveParticleCount / 100f));
+    }
+
+    private void DispatchRemoval(Vector3 point, float radius, int groups)
+    {
+        runtimeShader.SetInt("particleLength", ActiveParticleCount);
+        runtimeShader.SetFloat("simulationTime", Time.time);
+        runtimeShader.SetVector("washPoint", point);
+        runtimeShader.SetFloat("washRadiusSquared", radius * radius);
+        runtimeShader.Dispatch(removalKernel, groups, 1, 1);
+    }
+
+    private void UpdateSnapshot(AsyncGPUReadbackRequest request)
+    {
+        readbackPending = false;
+        if (this == null || !isActiveAndEnabled || request.hasError)
+        {
+            snapshotCount = 0;
+            return;
+        }
+
+        var data = request.GetData<Particle>();
+        snapshotCount = data.Length;
+        for (int i = 0; i < snapshotCount; i++) snapshot[i] = data[i];
+    }
+
+    public bool HasParticlesAtFeet(Vector3 feet, float footRadius, float footTolerance)
+    {
+        if (!isActiveAndEnabled) return false;
+
+        float reach = footRadius + particleRadius;
+        float verticalReach = footTolerance + particleRadius;
+        for (int i = 0; i < snapshotCount; i++)
+        {
+            if (snapshot[i].density < 0f) continue;
+            Vector3 delta = snapshot[i].position - feet;
+            if (Mathf.Abs(delta.y) <= verticalReach && delta.x * delta.x + delta.z * delta.z <= reach * reach)
+                return true;
+        }
+
+        return false;
+    }
 
     private void Update()
     {
@@ -248,6 +335,7 @@ public class SPH : MonoBehaviour
     private void OnDestroy()
     {
         argsBuffer?.Release();
+        impactBuffer?.Release();
         _particlesBuffer?.Release();
         _particlesBuffer = null;
 

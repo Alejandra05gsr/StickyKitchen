@@ -1,71 +1,39 @@
 using UnityEngine;
 
-public class OvenLever : MonoBehaviour
+public class OvenLever : SyrupControl
 {
     public GameObject[] objectMove;
-    public int syrupCount = 0;
-    public int maxSyrupCount = 3;
-
-    public bool isStuck = false;
-    private StuckInteractuable stuckVisual;
-    private OvenFood ovenFood;
-
     public AudioSource leverSound;
     public AudioSource leverStuckSound;
 
-    void Start()
+    private OvenFood ovenFood;
+
+    public Oven Door => ovenFood != null && ovenFood.door != null
+        ? ovenFood.door.GetComponent<Oven>() : null;
+
+    protected override AudioSource ActivateSound => leverSound;
+    protected override AudioSource JamSound => leverStuckSound;
+
+    protected override bool ActionInProgress =>
+        (ovenFood != null && ovenFood.isCooking) || (Door != null && Door.IsOperating) ||
+        MovementInProgress(objectMove);
+
+    protected override void Awake()
     {
-        stuckVisual = GetComponent<StuckInteractuable>();
+        base.Awake();
         ovenFood = GetComponent<OvenFood>();
-        syrupCount = 0;
-        isStuck = false;
     }
 
-    public void OnTriggerEnter(Collider other)
+    protected override bool TryStartAction()
     {
-        if (other.CompareTag("Syrup") && !isStuck)
+        if (ovenFood != null)
         {
-            if (ovenFood != null && (ovenFood.currentBaked != null || ovenFood.isCooking)) return;
-
-            foreach (GameObject obj in objectMove)
-            {
-                if (obj != null) obj.GetComponent<ObjectMove>()?.StartMoving();
-            }
-
-            if (ovenFood != null) ovenFood.InteractOven();
-            syrupCount++;
-
-            if (syrupCount >= maxSyrupCount)
-            {
-                isStuck = true;
-                if (leverStuckSound != null) leverStuckSound.Play();
-                if (stuckVisual != null) stuckVisual.StartStuckBlink();
-            }
-            else
-            {
-                if (leverSound != null) leverSound.Play();
-                if (stuckVisual != null) stuckVisual.MaterialTurnOn();
-            }
+            if (ovenFood.currentBaked != null) return false;
+            ovenFood.InteractOven();
         }
 
-        if (other.CompareTag("Water") && isStuck)
-        {
-            ResetButton();
-        }
+        return StartMovement(objectMove) || ovenFood != null;
     }
 
-    public void OnCookFinished()
-    {
-        if (!isStuck && stuckVisual != null)
-        {
-            stuckVisual.MaterialTurnOff();
-        }
-    }
-
-    public void ResetButton()
-    {
-        syrupCount = 0;
-        isStuck = false;
-        if (stuckVisual != null) stuckVisual.MaterialTurnOff();
-    }
+    public void OnCookFinished() => LateUpdate();
 }

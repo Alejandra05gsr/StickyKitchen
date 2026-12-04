@@ -6,6 +6,8 @@ public class PlayerController : MonoBehaviour
 {
     private CharacterController controller;
     private Camera camComponent;
+    private Shoot shooter;
+    private readonly RaycastHit[] cameraHits = new RaycastHit[32];
 
     [Header("Tutorial")]
     public TutorialBoard tutorial;
@@ -51,9 +53,7 @@ public class PlayerController : MonoBehaviour
     public float cameraCollisionRadius = 0.25f;
 
     [Header("Camera Smoothing")]
-    public float wallPushInSpeed = 25f;     // Qué tan rápido se acerca al chocar (evita atravesar pared sin ser brusco)
     public float wallRecoverSpeed = 8f;     // Qué tan suave vuelve a alejarse al salir de la pared
-    public float minCollisionDistance = 1.2f; // Evita que la cámara se meta dentro de la cabeza del zorro
 
     private float yaw = 0f;
     private float pitch = 20f;
@@ -68,6 +68,7 @@ public class PlayerController : MonoBehaviour
     void Start()
     {
         controller = GetComponent<CharacterController>();
+        shooter = GetComponentInChildren<Shoot>(true);
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
         jumpsRemaining = maxJumps;
@@ -80,6 +81,8 @@ public class PlayerController : MonoBehaviour
         if (playerCamera != null)
         {
             camComponent = playerCamera.GetComponent<Camera>();
+            if (camComponent != null)
+                camComponent.nearClipPlane = Mathf.Min(camComponent.nearClipPlane, 0.08f);
             playerCamera.SetParent(null);
         }
     }
@@ -144,7 +147,7 @@ public class PlayerController : MonoBehaviour
             moveDir = (transform.forward * vertical + transform.right * horizontal).normalized;
         }
 
-        controller.Move(moveDir * moveSpeed * Time.deltaTime);
+        controller.Move(moveDir * (moveSpeed * FluidSpeedMultiplier()) * Time.deltaTime);
 
         if (allowJump && Input.GetKeyDown(KeyCode.Space) && jumpsRemaining > 0)
         {
@@ -170,13 +173,23 @@ public class PlayerController : MonoBehaviour
         float startTime = Time.time;
         while (Time.time < startTime + dashDuration)
         {
-            controller.Move(dashDir * dashSpeed * Time.deltaTime);
+            controller.Move(dashDir * (dashSpeed * FluidSpeedMultiplier()) * Time.deltaTime);
             yield return null;
         }
 
         isDashing = false;
         yield return new WaitForSeconds(dashCooldown);
         canDash = true;
+    }
+
+    private float FluidSpeedMultiplier()
+    {
+        FluidImpactEmitter emitter = shooter != null ? shooter.ImpactEmitter : null;
+        if (emitter == null) return 1f;
+
+        Bounds body = controller.bounds;
+        Vector3 feet = new Vector3(body.center.x, body.min.y + 0.08f, body.center.z);
+        return emitter.GetMovementMultiplier(feet, Mathf.Min(body.extents.x, body.extents.z));
     }
 
     void OrbitCamera()
@@ -206,33 +219,62 @@ public class PlayerController : MonoBehaviour
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 pivotOrigin = transform.position + (Vector3.up * targetHeightOffset);
-        Vector3 rightOffset = rotation * Vector3.right * currentShoulderOffset;
-        Vector3 targetCenter = pivotOrigin + rightOffset;
+        Vector3 pivotOrigin = transform.position + Vector3.up * targetHeightOffset;
+        Vector3 bodyCenter = controller.bounds.center;
+        Vector3 cameraRight = rotation * Vector3.right;
+        Vector3 cameraBack = -(rotation * Vector3.forward);
 
-        Vector3 directionToCamera = -(rotation * Vector3.forward);
+        int obstacleLayers = (cameraCollisionLayers.value |
+            LayerMask.GetMask("Default", "Level", "Furniture", "Floor", "Wall", "Ground", "Pilares")) &
+            ~LayerMask.GetMask("Player", "Ignore Raycast", "Liquid", "Water", "Syrup", "Gun");
 
-        // Lanza el SphereCast desde el centro del hombro hacia atrás (evita giros bruscos al rotar)
-        Vector3 rayStart = targetCenter;
-        float desiredDistance = currentDistance;
-
-        // Ignora triggers (como zonas de órdenes/platos) y la capa del Player
-        int playerLayer = LayerMask.NameToLayer("Player");
-        LayerMask validCollisionMask = playerLayer >= 0
-            ? (cameraCollisionLayers & ~(1 << playerLayer))
-            : cameraCollisionLayers;
-
-        if (Physics.SphereCast(rayStart, cameraCollisionRadius, directionToCamera, out RaycastHit hit, desiredDistance, validCollisionMask, QueryTriggerInteraction.Ignore))
+        float radius = Mathf.Max(0.01f, cameraCollisionRadius);
+        if (camComponent != null)
         {
-            desiredDistance = Mathf.Clamp(hit.distance - 0.1f, minCollisionDistance, currentDistance);
+            float near = camComponent.nearClipPlane;
+            float halfHeight = near * Mathf.Tan(currentFOV * 0.5f * Mathf.Deg2Rad);
+            radius = Mathf.Max(radius, Mathf.Sqrt(near * near + halfHeight * halfHeight *
+                (1f + camComponent.aspect * camComponent.aspect)));
         }
 
-        // Suaviza tanto el acercamiento al chocar como el regreso al alejarse de la pared
-        float smoothSpeed = (desiredDistance < smoothedWallDistance) ? wallPushInSpeed : wallRecoverSpeed;
-        smoothedWallDistance = Mathf.Lerp(smoothedWallDistance, desiredDistance, smoothSpeed * Time.deltaTime);
+        Vector3 rise = pivotOrigin - bodyCenter;
+        pivotOrigin = bodyCenter + rise.normalized *
+            ClearCameraDistance(bodyCenter, rise.normalized, rise.magnitude, radius, obstacleLayers);
 
-        playerCamera.position = targetCenter + (directionToCamera * smoothedWallDistance);
-        playerCamera.rotation = rotation;
+        float shoulderSide = Mathf.Sign(currentShoulderOffset);
+        float clearShoulder = ClearCameraDistance(pivotOrigin, cameraRight * shoulderSide,
+            Mathf.Abs(currentShoulderOffset), radius, obstacleLayers);
+        Vector3 shoulder = pivotOrigin + cameraRight * (shoulderSide * clearShoulder);
+
+        float safeDistance = ClearCameraDistance(shoulder, cameraBack, currentDistance, radius, obstacleLayers);
+        float recoveredDistance = Mathf.Lerp(smoothedWallDistance, currentDistance, wallRecoverSpeed * Time.deltaTime);
+        smoothedWallDistance = Mathf.Min(safeDistance, recoveredDistance);
+
+        playerCamera.SetPositionAndRotation(shoulder + cameraBack * smoothedWallDistance, rotation);
+    }
+
+    private float ClearCameraDistance(Vector3 origin, Vector3 direction, float distance, float radius, int layers)
+    {
+        if (distance <= 0f) return 0f;
+
+        int count = Physics.SphereCastNonAlloc(origin, radius, direction, cameraHits,
+            distance, layers, QueryTriggerInteraction.Ignore);
+        float safeDistance = distance;
+        for (int i = 0; i < count; i++)
+        {
+            if (!cameraHits[i].transform.IsChildOf(transform))
+                safeDistance = Mathf.Min(safeDistance, Mathf.Max(0f, cameraHits[i].distance - 0.02f));
+        }
+
+        // Sphere casts can miss a wall when their starting sphere already overlaps it.
+        count = Physics.RaycastNonAlloc(origin, direction, cameraHits, distance + radius, layers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (!cameraHits[i].transform.IsChildOf(transform))
+                safeDistance = Mathf.Min(safeDistance, Mathf.Max(0f, cameraHits[i].distance - radius - 0.02f));
+        }
+
+        return safeDistance;
     }
 
     private void OnControllerColliderHit(ControllerColliderHit hit)

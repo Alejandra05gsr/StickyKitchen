@@ -21,6 +21,7 @@ public class ObjectMove : MonoBehaviour
 
 
     public GameObject interactuable;
+    public bool IsRunning => isMoving || isRotating;
 
 
     void Start()
@@ -45,7 +46,6 @@ public class ObjectMove : MonoBehaviour
         if (countingTimeMoving <= 0f)
         {
             countingTimeMoving = 0f;
-            interactuable.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOff();
             isMoving = false;
         }
     }

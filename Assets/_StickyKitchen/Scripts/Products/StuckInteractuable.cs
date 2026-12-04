@@ -1,6 +1,5 @@
-using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
-using DG.Tweening;
 
 public class StuckInteractuable : MonoBehaviour
 {
@@ -9,108 +8,86 @@ public class StuckInteractuable : MonoBehaviour
     public Material stuckMat1;
     public Material stuckMat2;
 
-    [Header("Opcional: dejar vacÌo para detectar autom·tico")]
+    [Header("Opcional: dejar vac√≠o para detectar autom√°tico")]
     public Renderer targetRenderer;
-    [Tooltip("-1 cambia todos los materiales del objeto; 0 o 1 cambia solo ese Ìndice")]
+    [Tooltip("-1 cambia todos los materiales del objeto; 0 o 1 cambia solo ese √≠ndice")]
     public int materialIndex = -1;
 
-    [Header("Tiempos de Fade (DOTween)")]
-    public float fadeDuration = 0.4f;
     public float blinkDuration = 0.5f;
 
-    private List<Material> instancedMaterials = new List<Material>();
-    private List<Tween> activeTweens = new List<Tween>();
+    private Renderer[] renderers;
+    private Material[][] materials;
+    private Coroutine blink;
 
-    void Awake()
+    private void Awake()
     {
-        if (offMat == null) return;
+        renderers = targetRenderer != null ? new[] { targetRenderer } : GetComponentsInChildren<Renderer>();
+        materials = new Material[renderers.Length][];
 
-        Renderer[] renderers = targetRenderer != null
-            ? new Renderer[] { targetRenderer }
-            : GetComponentsInChildren<Renderer>();
+        for (int i = 0; i < renderers.Length; i++)
+            materials[i] = renderers[i].sharedMaterials;
 
-        foreach (Renderer r in renderers)
-        {
-            Material[] mats = r.materials;
-            for (int i = 0; i < mats.Length; i++)
-            {
-                if (materialIndex == -1 || materialIndex == i)
-                {
-                    mats[i] = new Material(offMat);
-                    instancedMaterials.Add(mats[i]);
-                }
-            }
-            r.materials = mats;
-        }
+        ApplyMaterial(offMat);
     }
 
-    public void MaterialTurnOff()
+    private void OnDisable()
     {
-        FadeToMaterial(offMat);
+        StopBlink();
     }
 
     public void MaterialTurnOn()
     {
-        FadeToMaterial(onMat);
+        StopBlink();
+        ApplyMaterial(onMat);
+    }
+
+    public void MaterialTurnOff()
+    {
+        StopBlink();
+        ApplyMaterial(offMat);
     }
 
     public void StartStuckBlink()
     {
-        if (instancedMaterials.Count == 0 || stuckMat1 == null || stuckMat2 == null) return;
-        StopAllTweens();
+        StopBlink();
+        ApplyMaterial(stuckMat1);
+        if (isActiveAndEnabled && stuckMat1 != null) blink = StartCoroutine(Blink());
+    }
 
-        Color c1 = GetMaterialColor(stuckMat1);
-        Color c2 = GetMaterialColor(stuckMat2);
-
-        foreach (Material mat in instancedMaterials)
+    private IEnumerator Blink()
+    {
+        WaitForSeconds interval = new WaitForSeconds(Mathf.Max(0.05f, blinkDuration));
+        while (true)
         {
-            if (stuckMat1.mainTexture != null) mat.mainTexture = stuckMat1.mainTexture;
+            yield return interval;
+            ApplyMaterial(stuckMat2 != null ? stuckMat2 : offMat);
+            yield return interval;
+            ApplyMaterial(stuckMat1);
+        }
+    }
 
-            Tween t = TweenColor(mat, c1, fadeDuration).OnComplete(() =>
+    private void ApplyMaterial(Material material)
+    {
+        if (material == null) return;
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            if (renderers[i] == null) continue;
+
+            Material[] slots = materials[i];
+            for (int j = 0; j < slots.Length; j++)
             {
-                Tween blink = TweenColor(mat, c2, blinkDuration)
-                    .SetLoops(-1, LoopType.Yoyo)
-                    .SetEase(Ease.InOutSine);
-                activeTweens.Add(blink);
-            });
-            activeTweens.Add(t);
+                if (materialIndex == -1 || materialIndex == j) slots[j] = material;
+            }
+
+            renderers[i].sharedMaterials = slots;
         }
     }
 
-    private void FadeToMaterial(Material targetMat)
+    private void StopBlink()
     {
-        if (instancedMaterials.Count == 0 || targetMat == null) return;
-        StopAllTweens();
-
-        Color targetColor = GetMaterialColor(targetMat);
-
-        foreach (Material mat in instancedMaterials)
-        {
-            if (targetMat.mainTexture != null) mat.mainTexture = targetMat.mainTexture;
-            activeTweens.Add(TweenColor(mat, targetColor, fadeDuration));
-        }
-    }
-
-    private Color GetMaterialColor(Material mat)
-    {
-        if (mat.HasProperty("_BaseColor")) return mat.GetColor("_BaseColor");
-        if (mat.HasProperty("_Color")) return mat.GetColor("_Color");
-        return Color.white;
-    }
-
-    private Tween TweenColor(Material mat, Color color, float duration)
-    {
-        if (mat.HasProperty("_BaseColor"))
-            return mat.DOColor(color, "_BaseColor", duration);
-        return mat.DOColor(color, duration);
-    }
-
-    private void StopAllTweens()
-    {
-        foreach (Tween t in activeTweens)
-        {
-            if (t != null && t.IsActive()) t.Kill();
-        }
-        activeTweens.Clear();
+        if (blink == null) return;
+        StopCoroutine(blink);
+        blink = null;
     }
 }

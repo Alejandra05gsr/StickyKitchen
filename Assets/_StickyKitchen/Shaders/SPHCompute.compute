@@ -1,6 +1,7 @@
 #pragma kernel ComputeDensityPressure
 #pragma kernel ComputeForces
 #pragma kernel Integrate
+#pragma kernel RemoveParticles
 
 struct Particle
 {
@@ -11,9 +12,19 @@ struct Particle
     float3 position;
 };
 
+struct ImpactData
+{
+    float4 plane;
+    float4 normalAndExpiry;
+};
+
 RWStructuredBuffer<Particle> _particles;
+StructuredBuffer<ImpactData> _impacts;
 
 int particleLength;
+float simulationTime;
+float3 washPoint;
+float washRadiusSquared;
 
 float particleMass;
 float viscosity;
@@ -45,6 +56,9 @@ void ComputeDensityPressure(uint3 id : SV_DispatchThreadID)
     if (id.x >= (uint) particleLength)
         return;
 
+    if (_particles[id.x].density < 0)
+        return;
+
     float h = smoothingRadius;
     float h2 = h * h;
     float h3 = h2 * h;
@@ -54,6 +68,7 @@ void ComputeDensityPressure(uint3 id : SV_DispatchThreadID)
 
     for (int j = 0; j < particleLength; j++)
     {
+        // Removals move dead particles outside the simulation before density dispatches.
         float3 delta = position - _particles[j].position;
         float distanceSquared = dot(delta, delta);
 
@@ -77,6 +92,8 @@ void ComputeForces(uint3 id : SV_DispatchThreadID)
         return;
 
     Particle current = _particles[id.x];
+    if (current.density < 0)
+        return;
 
     float h = smoothingRadius;
     float h2 = h * h;
@@ -88,7 +105,7 @@ void ComputeForces(uint3 id : SV_DispatchThreadID)
 
     for (int j = 0; j < particleLength; j++)
     {
-        if (j == (int) id.x)
+        if (j == (int) id.x || _particles[j].density < 0)
             continue;
 
         Particle other = _particles[j];
@@ -164,6 +181,8 @@ void Integrate(uint3 id : SV_DispatchThreadID)
         return;
 
     Particle particle = _particles[id.x];
+    if (particle.density < 0)
+        return;
 
     float3 velocity = particle.velocity + particle.currentForce / particleMass * timestep;
     velocity *= exp(-linearDamping * timestep);
@@ -173,6 +192,23 @@ void Integrate(uint3 id : SV_DispatchThreadID)
     float bounce = saturate(abs(boundDamping));
     float3 minimum = boxCenter - boxSize * 0.5 + radius;
     float3 maximum = boxCenter + boxSize * 0.5 - radius;
+
+    ImpactData impact = _impacts[id.x];
+    if (impact.plane.w > 0)
+    {
+        float3 normal = impact.normalAndExpiry.xyz;
+        float3 offset = position - impact.plane.xyz;
+        float signedDistance = dot(offset, normal);
+        float3 tangentOffset = offset - normal * signedDistance;
+        float patchRadius = impact.plane.w;
+        float stickRange = radius + 0.06;
+        if (abs(signedDistance) <= stickRange && dot(tangentOffset, tangentOffset) <= patchRadius * patchRadius)
+        {
+            position += normal * (radius - signedDistance);
+            velocity -= normal * dot(velocity, normal);
+            velocity *= exp(-groundFriction * timestep);
+        }
+    }
 
     if (sphereRadius > 0)
     {
@@ -207,4 +243,19 @@ void Integrate(uint3 id : SV_DispatchThreadID)
 
     _particles[id.x].position = position;
     _particles[id.x].velocity = velocity;
+}
+
+[numthreads(100, 1, 1)]
+void RemoveParticles(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint) particleLength || _particles[id.x].density < 0)
+        return;
+
+    float3 delta = _particles[id.x].position - washPoint;
+    bool washed = washRadiusSquared > 0 && dot(delta, delta) <= washRadiusSquared;
+    if (washed || simulationTime >= _impacts[id.x].normalAndExpiry.w)
+    {
+        _particles[id.x].density = -1;
+        _particles[id.x].position = float3(10000000, 10000000, 10000000);
+    }
 }
