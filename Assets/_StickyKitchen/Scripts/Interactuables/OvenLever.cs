@@ -25,8 +25,7 @@ public class OvenLever : MonoBehaviour
     {
         if (other.CompareTag("Syrup") && !isStuck)
         {
-            // Si aún hay un postre en el horno sin recoger, no acciona la palanca
-            if (ovenFood != null && ovenFood.currentBaked != null) return;
+            if (ovenFood != null && (ovenFood.currentBaked != null || ovenFood.isCooking)) return;
 
             foreach (GameObject obj in objectMove)
             {
@@ -40,12 +39,12 @@ public class OvenLever : MonoBehaviour
             {
                 isStuck = true;
                 if (leverStuckSound != null) leverStuckSound.Play();
-                stuckVisual.StartStuckBlink();
+                if (stuckVisual != null) stuckVisual.StartStuckBlink();
             }
             else
             {
                 if (leverSound != null) leverSound.Play();
-                stuckVisual.MaterialTurnOn();
+                if (stuckVisual != null) stuckVisual.MaterialTurnOn();
             }
         }
 
@@ -55,10 +54,18 @@ public class OvenLever : MonoBehaviour
         }
     }
 
+    public void OnCookFinished()
+    {
+        if (!isStuck && stuckVisual != null)
+        {
+            stuckVisual.MaterialTurnOff();
+        }
+    }
+
     public void ResetButton()
     {
         syrupCount = 0;
         isStuck = false;
-        stuckVisual.MaterialTurnOff();
+        if (stuckVisual != null) stuckVisual.MaterialTurnOff();
     }
 }

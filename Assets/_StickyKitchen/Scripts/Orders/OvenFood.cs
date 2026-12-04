@@ -21,7 +21,7 @@ public class OvenFood : MonoBehaviour
     public float failCookedScore;
 
     public bool finishCook = false;
-    private bool isCooking = false;
+    public bool isCooking = false;
 
     public void Cook()
     {

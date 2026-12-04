@@ -1,4 +1,3 @@
-using Unity.VisualScripting;
 using UnityEngine;
 
 public class Button : MonoBehaviour
@@ -6,6 +5,7 @@ public class Button : MonoBehaviour
     public GameObject[] objectMove;
     public int syrupCount = 0;
     public int maxSyrupCount = 3;
+    public float activeDuration = 1.0f;
 
     public bool isStuck = false;
     private StuckInteractuable stuckVisual;
@@ -25,10 +25,8 @@ public class Button : MonoBehaviour
 
     public void OnTriggerEnter(Collider other)
     {
-        // Si toca JARABE (tag "Interactuable" o "Syrup") y NO está atascado
-        if ((other.CompareTag("Syrup")) && !isStuck)
+        if (other.CompareTag("Syrup") && !isStuck)
         {
-
             syrupCount++;
 
             foreach (GameObject obj in objectMove)
@@ -39,49 +37,55 @@ public class Button : MonoBehaviour
             if (syrupCount >= maxSyrupCount)
             {
                 isStuck = true;
+                CancelInvoke(nameof(TurnOffIfNotStuck));
 
-                if (this.gameObject.CompareTag("Button"))
+                if (CompareTag("Button"))
                 {
-                    buttonStuckSound.Play();
+                    if (buttonStuckSound != null) buttonStuckSound.Play();
                 }
                 else
                 {
-                    leverStuckSound.Play();
+                    if (leverStuckSound != null) leverStuckSound.Play();
                 }
-                stuckVisual.StartStuckBlink();
+
+                if (stuckVisual != null) stuckVisual.StartStuckBlink();
             }
             else
             {
-                if(this.gameObject.CompareTag("Button"))
+                if (CompareTag("Button"))
                 {
-                    buttonSound.Play();
+                    if (buttonSound != null) buttonSound.Play();
                 }
                 else
                 {
-                    leverSound.Play();
+                    if (leverSound != null) leverSound.Play();
                 }
 
-                    stuckVisual.MaterialTurnOn();
+                if (stuckVisual != null) stuckVisual.MaterialTurnOn();
+                CancelInvoke(nameof(TurnOffIfNotStuck));
+                Invoke(nameof(TurnOffIfNotStuck), activeDuration);
             }
-
-
         }
 
-        // Si toca AGUA (tag "Water") mientras está atascado (o encendido), se restablece
-        if (other.CompareTag("Water") && (isStuck))
+        if (other.CompareTag("Water") && isStuck)
         {
             ResetButton();
-
         }
+    }
 
-
+    private void TurnOffIfNotStuck()
+    {
+        if (!isStuck && stuckVisual != null)
+        {
+            stuckVisual.MaterialTurnOff();
+        }
     }
 
     public void ResetButton()
     {
+        CancelInvoke(nameof(TurnOffIfNotStuck));
         syrupCount = 0;
         isStuck = false;
-        stuckVisual.MaterialTurnOff();
-        Debug.Log("Botón limpiado con agua y restablecido");
+        if (stuckVisual != null) stuckVisual.MaterialTurnOff();
     }
 }

@@ -3,6 +3,9 @@ using UnityEngine;
 
 public class TakeOrder : MonoBehaviour
 {
+    [Header("Tutorial")]
+    public TutorialBoard tutorial;
+
     [Header("Textos de UI")]
     public GameObject takeOrder;
     public GameObject grabText;
@@ -20,6 +23,9 @@ public class TakeOrder : MonoBehaviour
 
     void Update()
     {
+        bool allowOrder = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 5;
+        if (!allowOrder) return;
+
         if (canTakeOrder && nearbyOrders.Count > 0)
         {
             SelectClosestOrder();
@@ -86,18 +92,25 @@ public class TakeOrder : MonoBehaviour
         currentOrderSelected = null;
         currentOrderTag = "";
         takeOrder.SetActive(false);
+
+        tutorial?.CompleteStep(5); // Completa paso 5 (Tomar orden)
     }
 
     public void AppearText()
     {
-        // Si traemos un objeto en la mano (dropText activo), no mostramos el aviso de orden
+        bool allowOrder = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 5;
+        if (!allowOrder)
+        {
+            takeOrder.SetActive(false);
+            return;
+        }
+
         if (dropText != null && dropText.activeInHierarchy)
         {
             takeOrder.SetActive(false);
             return;
         }
 
-        // Apagamos grabText para que nunca se encime con takeOrder
         if (grabText != null) grabText.SetActive(false);
         takeOrder.SetActive(true);
     }
@@ -114,9 +127,11 @@ public class TakeOrder : MonoBehaviour
         }
     }
 
-    // Revisa si soltaste un objeto frente a la orden para volver a mostrar el letrero
     private void OnTriggerStay(Collider other)
     {
+        bool allowOrder = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 5;
+        if (!allowOrder) return;
+
         if (canTakeOrder && currentOrderSelected != null && !takeOrder.activeInHierarchy)
         {
             if (dropText == null || !dropText.activeInHierarchy)

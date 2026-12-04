@@ -25,63 +25,53 @@ public class SpawnPlates : MonoBehaviour
     {
         if (plates != null && spawnPoint != null)
         {
-            ButtonActive();
             Instantiate(plates, spawnPoint.position, spawnPoint.rotation);
-            if (syrupCount >= maxSyrupCount)
-            {
-                Invoke("DesactiveButton", 0.5f);
-            }
-
         }
     }
 
     public void OnTriggerEnter(Collider other)
     {
-        if ((other.CompareTag("Syrup")) && !isStuck)
+        if (other.CompareTag("Syrup") && !isStuck)
         {
-
             SpawningPlates();
             syrupCount++;
 
-
-
-            if (syrupCount > maxSyrupCount)
+            if (syrupCount >= maxSyrupCount)
             {
                 isStuck = true;
-                buttonStuckSound.Play();
-                stuckVisual.StartStuckBlink();
+                CancelInvoke(nameof(DesactiveButton));
+                if (buttonStuckSound != null) buttonStuckSound.Play();
+                if (stuckVisual != null) stuckVisual.StartStuckBlink();
             }
             else
             {
-                buttonSound.Play();
-                stuckVisual.MaterialTurnOn();
+                if (buttonSound != null) buttonSound.Play();
+                if (stuckVisual != null) stuckVisual.MaterialTurnOn();
+                CancelInvoke(nameof(DesactiveButton));
+                Invoke(nameof(DesactiveButton), 0.5f);
             }
         }
 
-        if (other.CompareTag("Water") && (isStuck))
+        if (other.CompareTag("Water") && isStuck)
         {
-            buttonSound.Play();
+            if (buttonSound != null) buttonSound.Play();
             ResetButton();
         }
-
-
-    }
-
-    public void ButtonActive()
-    {
-        stuckVisual.MaterialTurnOn();
     }
 
     public void DesactiveButton()
     {
-        stuckVisual.MaterialTurnOff();
+        if (!isStuck && stuckVisual != null)
+        {
+            stuckVisual.MaterialTurnOff();
+        }
     }
-
 
     public void ResetButton()
     {
+        CancelInvoke(nameof(DesactiveButton));
         syrupCount = 0;
         isStuck = false;
-        stuckVisual.MaterialTurnOff();
+        if (stuckVisual != null) stuckVisual.MaterialTurnOff();
     }
 }

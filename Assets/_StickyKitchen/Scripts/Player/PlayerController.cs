@@ -7,6 +7,9 @@ public class PlayerController : MonoBehaviour
     private CharacterController controller;
     private Camera camComponent;
 
+    [Header("Tutorial")]
+    public TutorialBoard tutorial;
+
     [Header("Movement")]
     public float moveSpeed = 16f;
 
@@ -33,27 +36,32 @@ public class PlayerController : MonoBehaviour
     public float normalFOV = 75f;
 
     [Header("Aim Down Sights (Clic Derecho)")]
-    public float aimDistance = 2.0f;          // Qué tanto se acerca la cámara al apuntar
-    public float aimShoulderOffset = 1.1f;    // Qué tanto se carga al hombro al apuntar
-    public float aimFOV = 50f;                // Zoom de la lente (menor número = más zoom)
-    public float aimSensitivity = 1.2f;       // Sensibilidad más baja para apuntar con precisión
-    public float aimTransitionSpeed = 12f;    // Qué tan rápido entra y sale del zoom
+    public float aimDistance = 2.0f;
+    public float aimShoulderOffset = 1.1f;
+    public float aimFOV = 50f;
+    public float aimSensitivity = 1.2f;
+    public float aimTransitionSpeed = 12f;
 
     [Header("Camera Limits & Wall Collision")]
     [Range(-60f, 0f)]
     public float minVerticalAngle = -25f;
     [Range(10f, 80f)]
     public float maxVerticalAngle = 50f;
-    public LayerMask cameraCollisionLayers;   // Capas de paredes y suelo (NO incluir Player)
+    public LayerMask cameraCollisionLayers;
     public float cameraCollisionRadius = 0.25f;
+
+    [Header("Camera Smoothing")]
+    public float wallPushInSpeed = 25f;     // Qué tan rápido se acerca al chocar (evita atravesar pared sin ser brusco)
+    public float wallRecoverSpeed = 8f;     // Qué tan suave vuelve a alejarse al salir de la pared
+    public float minCollisionDistance = 1.2f; // Evita que la cámara se meta dentro de la cabeza del zorro
 
     private float yaw = 0f;
     private float pitch = 20f;
     private float currentDistance;
+    private float smoothedWallDistance;
     private float currentShoulderOffset;
     private float currentFOV;
 
-    // Plataformas móviles
     private Transform currentPlatform;
     private Vector3 lastPlatformPosition;
 
@@ -65,6 +73,7 @@ public class PlayerController : MonoBehaviour
         jumpsRemaining = maxJumps;
 
         currentDistance = cameraDistance;
+        smoothedWallDistance = cameraDistance;
         currentShoulderOffset = shoulderOffset;
         currentFOV = normalFOV;
 
@@ -79,7 +88,9 @@ public class PlayerController : MonoBehaviour
     {
         HandleMovingPlatforms();
 
-        if (Input.GetKeyDown(KeyCode.LeftShift) && canDash && !isDashing)
+        bool allowDash = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 3;
+
+        if (allowDash && Input.GetKeyDown(KeyCode.LeftShift) && canDash && !isDashing)
         {
             StartCoroutine(PerformDash());
         }
@@ -113,19 +124,29 @@ public class PlayerController : MonoBehaviour
 
     void MoveAndJump()
     {
+        bool allowMove = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 1;
+        bool allowJump = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 2;
+        bool allowDoubleJump = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 4;
+
+        int allowedJumpsThisStep = allowDoubleJump ? maxJumps : (allowJump ? 1 : 0);
+
         if (controller.isGrounded && velocity.y < 0)
         {
             velocity.y = -4f;
-            jumpsRemaining = maxJumps;
+            jumpsRemaining = allowedJumpsThisStep;
         }
 
-        float horizontal = Input.GetAxisRaw("Horizontal");
-        float vertical = Input.GetAxisRaw("Vertical");
-        Vector3 moveDir = (transform.forward * vertical + transform.right * horizontal).normalized;
+        Vector3 moveDir = Vector3.zero;
+        if (allowMove)
+        {
+            float horizontal = Input.GetAxisRaw("Horizontal");
+            float vertical = Input.GetAxisRaw("Vertical");
+            moveDir = (transform.forward * vertical + transform.right * horizontal).normalized;
+        }
 
         controller.Move(moveDir * moveSpeed * Time.deltaTime);
 
-        if (Input.GetKeyDown(KeyCode.Space) && jumpsRemaining > 0)
+        if (allowJump && Input.GetKeyDown(KeyCode.Space) && jumpsRemaining > 0)
         {
             velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
             jumpsRemaining--;
@@ -162,16 +183,13 @@ public class PlayerController : MonoBehaviour
     {
         if (playerCamera == null) return;
 
-        // 1. Detectar si el jugador mantiene presionado el clic derecho (botón 1)
         bool isAiming = Input.GetMouseButton(1);
 
-        // 2. Definir valores objetivo según si apunta o no
         float targetDist = isAiming ? aimDistance : cameraDistance;
         float targetShoulder = isAiming ? aimShoulderOffset : shoulderOffset;
         float targetFOV = isAiming ? aimFOV : normalFOV;
         float activeSensitivity = isAiming ? aimSensitivity : mouseSensitivity;
 
-        // 3. Transición suave (Lerp)
         currentDistance = Mathf.Lerp(currentDistance, targetDist, aimTransitionSpeed * Time.deltaTime);
         currentShoulderOffset = Mathf.Lerp(currentShoulderOffset, targetShoulder, aimTransitionSpeed * Time.deltaTime);
         currentFOV = Mathf.Lerp(currentFOV, targetFOV, aimTransitionSpeed * Time.deltaTime);
@@ -181,40 +199,40 @@ public class PlayerController : MonoBehaviour
             camComponent.fieldOfView = currentFOV;
         }
 
-        // 4. Rotación con el mouse
         yaw += Input.GetAxis("Mouse X") * activeSensitivity;
         pitch -= Input.GetAxis("Mouse Y") * activeSensitivity;
         pitch = Mathf.Clamp(pitch, minVerticalAngle, maxVerticalAngle);
 
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
-        // 5. Calcular posición deseada sobre el hombro
         Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
         Vector3 pivotOrigin = transform.position + (Vector3.up * targetHeightOffset);
         Vector3 rightOffset = rotation * Vector3.right * currentShoulderOffset;
         Vector3 targetCenter = pivotOrigin + rightOffset;
 
         Vector3 directionToCamera = -(rotation * Vector3.forward);
-        float finalDistance = currentDistance;
 
-        // 6. Evitar que la cámara atraviese paredes o el suelo
-        // Lanzamos una esfera desde el centro del jugador hacia donde quiere ir la cámara
-        Vector3 rayStart = pivotOrigin;
-        Vector3 idealCameraPos = targetCenter + (directionToCamera * currentDistance);
-        Vector3 rayVector = idealCameraPos - rayStart;
-        float rayLength = rayVector.magnitude;
+        // Lanza el SphereCast desde el centro del hombro hacia atrás (evita giros bruscos al rotar)
+        Vector3 rayStart = targetCenter;
+        float desiredDistance = currentDistance;
 
-        if (Physics.SphereCast(rayStart, cameraCollisionRadius, rayVector.normalized, out RaycastHit hit, rayLength, cameraCollisionLayers))
+        // Ignora triggers (como zonas de órdenes/platos) y la capa del Player
+        int playerLayer = LayerMask.NameToLayer("Player");
+        LayerMask validCollisionMask = playerLayer >= 0
+            ? (cameraCollisionLayers & ~(1 << playerLayer))
+            : cameraCollisionLayers;
+
+        if (Physics.SphereCast(rayStart, cameraCollisionRadius, directionToCamera, out RaycastHit hit, desiredDistance, validCollisionMask, QueryTriggerInteraction.Ignore))
         {
-            // Si hay pared en el camino, colocamos la cámara justo antes del impacto
-            playerCamera.position = rayStart + (rayVector.normalized * Mathf.Max(hit.distance - 0.1f, 0.3f));
-        }
-        else
-        {
-            playerCamera.position = idealCameraPos;
+            desiredDistance = Mathf.Clamp(hit.distance - 0.1f, minCollisionDistance, currentDistance);
         }
 
-        playerCamera.LookAt(targetCenter);
+        // Suaviza tanto el acercamiento al chocar como el regreso al alejarse de la pared
+        float smoothSpeed = (desiredDistance < smoothedWallDistance) ? wallPushInSpeed : wallRecoverSpeed;
+        smoothedWallDistance = Mathf.Lerp(smoothedWallDistance, desiredDistance, smoothSpeed * Time.deltaTime);
+
+        playerCamera.position = targetCenter + (directionToCamera * smoothedWallDistance);
+        playerCamera.rotation = rotation;
     }
 
     private void OnControllerColliderHit(ControllerColliderHit hit)

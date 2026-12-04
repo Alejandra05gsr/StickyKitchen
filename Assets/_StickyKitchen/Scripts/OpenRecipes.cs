@@ -2,25 +2,22 @@ using UnityEngine;
 
 public class OpenRecipes : MonoBehaviour
 {
+    [Header("Tutorial")]
+    public TutorialBoard tutorial;
+
     public PlayerController playerController;
     public GameObject recipe;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
-
-    // Update is called once per frame
     void Update()
     {
-
         OpenCloseRecipe();
-
     }
 
     public void OpenCloseRecipe()
     {
+        bool allowRecipes = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 6;
+        if (!allowRecipes) return;
+
         if (Input.GetKeyDown(KeyCode.R))
         {
             if (recipe.activeInHierarchy)
@@ -37,6 +34,7 @@ public class OpenRecipes : MonoBehaviour
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
 
+                tutorial?.CompleteStep(6); // Completa paso 6 (Ver recetario)
             }
         }
     }
@@ -48,5 +46,4 @@ public class OpenRecipes : MonoBehaviour
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
-
 }

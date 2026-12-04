@@ -6,6 +6,12 @@ public class Shoot : MonoBehaviour
 {
     public enum FluidType { Water, Syrup }
 
+    public GameObject EquippedSyrup;
+    public GameObject EquippedWater;
+
+    [Header("Tutorial")]
+    public TutorialBoard tutorial;
+
     [Header("UI & Aim Settings")]
     [SerializeField] private GameObject crosshairUI;
 
@@ -14,15 +20,15 @@ public class Shoot : MonoBehaviour
     [SerializeField] private LayerMask layerMask;
     [SerializeField] private Transform gunTransform;
     [SerializeField] private Transform cameraTransform;
-    [SerializeField] private Transform bulletSpawnPoint; 
+    [SerializeField] private Transform bulletSpawnPoint;
 
     [Header("Projectile Prefabs (Balas Voladoras)")]
-    [SerializeField] private GameObject waterProjectilePrefab; 
-    [SerializeField] private GameObject syrupProjectilePrefab; 
+    [SerializeField] private GameObject waterProjectilePrefab;
+    [SerializeField] private GameObject syrupProjectilePrefab;
 
     [Header("Fluid Mesh Prefabs (Mallas/Charcos)")]
-    [SerializeField] private GameObject waterPrefab; 
-    [SerializeField] private GameObject syrupPrefab; 
+    [SerializeField] private GameObject waterPrefab;
+    [SerializeField] private GameObject syrupPrefab;
     [SerializeField] private GameObject waterShader;
     [SerializeField] private GameObject syrupShader;
 
@@ -39,20 +45,18 @@ public class Shoot : MonoBehaviour
     private float currentSyrupShader;
     [SerializeField] public float maxSyrupShader = 1f;
     public GameObject prefabInteractuableSyrup;
-    
 
     [Header("Shader Range Adjustments")]
     [SerializeField] private float minFillValue = -1f;
     [SerializeField] private float maxFillValue = 1f;
 
     [Header("State")]
-    [SerializeField] private FluidType currentFluid = FluidType.Water;
+    [SerializeField] private FluidType currentFluid = FluidType.Syrup;
     private bool isAiming = false;
 
     [Header("Particulas por impacto")]
     [SerializeField] private FluidImpactEmitter fluidImpactEmitter;
 
-    // Propiedades públicas para UI u otros componentes
     public int CurrentWaterAmmo => currentWaterAmmo;
     public int CurrentSyrupAmmo => currentSyrupAmmo;
     public FluidType CurrentFluid => currentFluid;
@@ -78,22 +82,27 @@ public class Shoot : MonoBehaviour
 
     private void HandleInput()
     {
-        // Verificar si se mantiene presionado el clic derecho (1)
-        isAiming = Input.GetMouseButton(1);
+        bool allowShoot = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 8;
+        bool allowSwitchFluid = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 9;
 
-        // Controlar la visibilidad de la cruz según el estado de apuntado
-        if (crosshairUI != null)
+        if (tutorial != null && tutorial.IsTutorialActive && tutorial.CurrentStep == 8 && currentFluid != FluidType.Syrup)
         {
-            crosshairUI.SetActive(isAiming);
+            currentFluid = FluidType.Syrup;
         }
 
-        // Solo permite disparar con clic izquierdo (0) SI se está apuntando con clic derecho
-        if (isAiming && Input.GetMouseButtonDown(0))
+        isAiming = Input.GetMouseButton(1);
+
+        if (crosshairUI != null)
+        {
+            crosshairUI.SetActive(isAiming && allowShoot);
+        }
+
+        if (allowShoot && isAiming && Input.GetMouseButtonDown(0))
         {
             TryShoot();
         }
 
-        if (Input.GetKeyDown(KeyCode.E))
+        if (allowSwitchFluid && Input.GetKeyDown(KeyCode.E))
         {
             ToggleFluidType();
         }
@@ -109,36 +118,57 @@ public class Shoot : MonoBehaviour
 
         if (CheckRaycast(out RaycastHit hit))
         {
-            // Interacciones directas por Raycast
-            if (currentFluid == FluidType.Syrup && hit.collider.CompareTag("Interactuable"))
-            {
-                hit.collider.gameObject.GetComponent<InteractableDoors>()?.InteractFurniture();
-                hit.collider.gameObject.GetComponent<Oven>()?.InteractOven();
-            }
+            bool allowOvenActivation = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 12;
 
-            if (currentFluid == FluidType.Syrup && hit.collider.CompareTag("Oven"))
+            if (currentFluid == FluidType.Syrup)
             {
-                hit.collider.gameObject.GetComponent<Oven>()?.InteractOven();
+                // Paso 8: Disparar jarabe a cualquier superficie (piso, pared, mostrador)
+                tutorial?.CompleteStep(8);
+
+                if (hit.collider.CompareTag("Interactuable"))
+                {
+                    hit.collider.GetComponentInParent<InteractableDoors>()?.InteractFurniture();
+                }
+
+                // Detectar horno tanto en el collider impactado, en su padre o en un radio cercano (palanca/botón)
+                Oven oven = hit.collider.GetComponentInParent<Oven>();
+                if (oven == null)
+                {
+                    Collider[] nearby = Physics.OverlapSphere(hit.point, 0.8f);
+                    foreach (var col in nearby)
+                    {
+                        oven = col.GetComponentInParent<Oven>();
+                        if (oven != null) break;
+                    }
+                }
+
+                if (oven != null && allowOvenActivation)
+                {
+                    oven.InteractOven();
+                    tutorial?.CompleteStep(12);
+                }
             }
 
             if (currentFluid == FluidType.Water)
             {
+                // Paso 9: Disparar agua (limpia el jarabe que disparaste o cualquier superficie)
+                tutorial?.CompleteStep(9);
+
                 if (hit.collider.CompareTag("Syrup"))
                 {
-                    hit.collider.gameObject.GetComponent<FluidArea>()?.DisapearFluid();
+                    hit.collider.GetComponentInParent<FluidArea>()?.DisapearFluid();
                 }
 
-                //if (hit.collider.CompareTag("FailCook"))
-                //{
-                //    Destroy(hit.collider.gameObject);
-                //}
-                //else if (hit.collider.transform.root.CompareTag("FailCook"))
-                //{
-                //    Destroy(hit.collider.transform.root.gameObject);
-                //}
+                if (hit.collider.CompareTag("FailCook") || hit.collider.transform.root.CompareTag("FailCook"))
+                {
+                    tutorial?.CompleteStep(13);
+                }
 
-                // Si le disparamos agua directamente a un botón, lo restablece al instante
-                hit.collider.gameObject.GetComponent<Button>()?.ResetButton();
+                Button btn = hit.collider.GetComponentInParent<Button>();
+                if (btn != null)
+                {
+                    btn.ResetButton();
+                }
             }
 
             GameObject projectileToInstantiate = (currentFluid == FluidType.Water) ? waterProjectilePrefab : syrupProjectilePrefab;
@@ -158,12 +188,7 @@ public class Shoot : MonoBehaviour
                 Vector3 shotOrigin = bulletSpawnPoint != null ? bulletSpawnPoint.position : (cameraTransform != null ? cameraTransform.position : transform.position);
                 fluidImpactEmitter.Emit(currentFluid, hit, shotOrigin);
             }
-            else
-            {
-                Debug.LogWarning("Asigna Fluid Impact Emitter en Shoot.", this);
-            }
 
-            //Instanciar la bala solo como efecto estético
             if (projectileToInstantiate != null)
             {
                 CreateVisualFXProjectile(projectileToInstantiate, hit.point);
@@ -182,15 +207,18 @@ public class Shoot : MonoBehaviour
         {
             if (currentFluid == FluidType.Water)
             {
-                // El agua limpia el jarabe que toque
                 if (col.CompareTag("Syrup") || col.GetComponent<FluidArea>()?.areaType == FluidArea.FluidAreaType.Syrup)
                 {
                     col.GetComponent<FluidArea>()?.DisapearFluid();
                 }
+
+                if (col.CompareTag("FailCook") || col.transform.root.CompareTag("FailCook"))
+                {
+                    tutorial?.CompleteStep(13);
+                }
             }
             else if (currentFluid == FluidType.Syrup)
             {
-                // Si ya hay un charco de jarabe justo en ese punto, no encimamos otro
                 if (col.GetComponent<FluidArea>()?.areaType == FluidArea.FluidAreaType.Syrup)
                 {
                     return;
@@ -217,17 +245,16 @@ public class Shoot : MonoBehaviour
         }
     }
 
-    // Método simple para lanzar la bala como puro adorno visual (opcional)
     private void CreateVisualFXProjectile(GameObject projectilePrefab, Vector3 targetPoint)
     {
         Vector3 spawnPosition = bulletSpawnPoint != null ? bulletSpawnPoint.position :
                                (gunTransform != null ? gunTransform.position : transform.position);
 
         GameObject projectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity);
-        // Un script simple en el proyectil visual que solo lo mueva rápido al punto y se destruya
         projectile.transform.LookAt(targetPoint);
-        Destroy(projectile, 0.2f); // Se borra a los 0.2 segundos
+        Destroy(projectile, 0.2f);
     }
+
     private bool CheckRaycast(out RaycastHit hit)
     {
         Ray ray = Camera.main != null ?
@@ -239,10 +266,8 @@ public class Shoot : MonoBehaviour
         int ignoreLayer = LayerMask.NameToLayer("Ignore Raycast");
         LayerMask finalMask = layerMask & ~(1 << playerLayer) & ~(1 << ignoreLayer);
 
-        // QueryTriggerInteraction.Ignore hace que el rayo atraviese cualquier Collider marcado como Is Trigger
         bool hasHit = Physics.Raycast(ray, out hit, raycastDistance, finalMask, QueryTriggerInteraction.Ignore);
 
-        // Si por alguna razón el charco tiene un Collider normal (no trigger), seguimos buscando detrás de él
         if (hasHit && (hit.collider.GetComponent<FluidArea>() != null || hit.collider.GetComponentInParent<FluidArea>() != null))
         {
             RaycastHit[] allHits = Physics.RaycastAll(ray, raycastDistance, finalMask, QueryTriggerInteraction.Ignore);
@@ -261,25 +286,6 @@ public class Shoot : MonoBehaviour
         }
 
         return hasHit;
-    }
-
-    private void CreateFluid(GameObject projectilePrefab, GameObject meshPrefab, RaycastHit hit)
-    {
-        if (projectilePrefab == null) return;
-
-        Vector3 spawnPosition = bulletSpawnPoint != null ? bulletSpawnPoint.position :
-                               (gunTransform != null ? gunTransform.position : transform.position);
-
-        GameObject projectile = Instantiate(projectilePrefab, spawnPosition, Quaternion.identity);
-
-        Projectile projectileScript = projectile.GetComponent<Projectile>();
-        if (projectileScript == null)
-        {
-            projectileScript = projectile.AddComponent<Projectile>();
-        }
-
-        // Le pasamos hit.collider.transform como el objeto impactado
-        projectileScript.SetupProjectile(hit.point, hit.normal, gunTransform, meshPrefab, currentFluid, hit.collider.transform);
     }
 
     private bool HasAmmoForCurrentFluid()
@@ -318,6 +324,18 @@ public class Shoot : MonoBehaviour
             shooting = (currentFluid == FluidType.Water) ? shootWaterSound : shootSyrupSound;
         }
 
+        if (currentFluid == FluidType.Water)
+        {
+            EquippedWater.SetActive(true);
+            EquippedSyrup.SetActive(false);
+        }
+        else
+        {
+            EquippedWater.SetActive(false);
+            EquippedSyrup.SetActive(true);
+        }
+
+
         Debug.Log("Fluido cambiado a: " + currentFluid);
     }
 
@@ -332,35 +350,21 @@ public class Shoot : MonoBehaviour
         UpdateShaders();
     }
 
-    //public void OnTriggerEnter(Collider other)
-    //{
-    //    if (other.CompareTag("WaterAmmo"))
-    //    {
-    //        currentWaterAmmo = maxWaterAmmo;
-    //        currentWaterShader = maxFillValue;
-    //        UpdateShaders();
-    //    }
-    //    else if (other.CompareTag("SyrupAmmo"))
-    //    {
-    //        currentSyrupAmmo = maxSyrupAmmo;
-    //        currentSyrupShader = maxFillValue;
-    //        UpdateShaders();
-    //    }
-    //}
-
     public void UpdateAmmoWater()
     {
         currentWaterAmmo = maxWaterAmmo;
         currentWaterShader = maxFillValue;
         UpdateShaders();
+        tutorial?.CompleteStep(10);
     }
+
     public void UpdateAmmoSyrup()
     {
         currentSyrupAmmo = maxSyrupAmmo;
         currentSyrupShader = maxFillValue;
         UpdateShaders();
+        tutorial?.CompleteStep(10);
     }
-
 
     void UpdateShaders()
     {
@@ -377,6 +381,4 @@ public class Shoot : MonoBehaviour
             SetLayerRecursively(child.gameObject, newLayer);
         }
     }
-
-
 }

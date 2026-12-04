@@ -13,7 +13,6 @@ public class SendCancelOrder : MonoBehaviour
     public AudioSource buttonSound;
     public AudioSource buttonStuckSound;
 
-
     void Start()
     {
         stuckVisual = GetComponent<StuckInteractuable>();
@@ -23,11 +22,9 @@ public class SendCancelOrder : MonoBehaviour
 
     public void OnTriggerEnter(Collider other)
     {
-        // Si toca JARABE (tag "Interactuable" o "Syrup") y NO está atascado
-        if ((other.CompareTag("Syrup")) && !isStuck)
+        if (other.CompareTag("Syrup") && !isStuck)
         {
-            Invoke("SendOrder", 1.5f);
-
+            Invoke(nameof(SendOrder), 1.5f);
             syrupCount++;
 
             foreach (GameObject obj in objectMove)
@@ -35,46 +32,43 @@ public class SendCancelOrder : MonoBehaviour
                 if (obj != null) obj.GetComponent<ObjectMove>()?.StartMoving();
             }
 
-
-            if (syrupCount > maxSyrupCount)
+            if (syrupCount >= maxSyrupCount)
             {
                 isStuck = true;
-                buttonStuckSound.Play();
-                stuckVisual.StartStuckBlink();
+                if (buttonStuckSound != null) buttonStuckSound.Play();
+                if (stuckVisual != null) stuckVisual.StartStuckBlink();
             }
             else
             {
-                buttonSound.Play();
-                stuckVisual.MaterialTurnOn();
+                if (buttonSound != null) buttonSound.Play();
+                if (stuckVisual != null) stuckVisual.MaterialTurnOn();
                 Invoke("BellSound", 0.5f);
             }
-
-
         }
 
-        // Si toca AGUA (tag "Water") mientras está atascado (o encendido), se restablece
-        if (other.CompareTag("Water") && (isStuck))
+        if (other.CompareTag("Water") && isStuck)
         {
             ResetButton();
         }
-
-
     }
-
-
 
     public void SendOrder()
     {
-        stuckVisual.MaterialTurnOff();
-        startOrder.GetComponent<StartOrder>().VerifyDelivery();
-    }
+        if (!isStuck && stuckVisual != null)
+        {
+            stuckVisual.MaterialTurnOff();
+        }
 
+        if (startOrder != null)
+        {
+            startOrder.GetComponent<StartOrder>()?.VerifyDelivery();
+        }
+    }
 
     public void ResetButton()
     {
         syrupCount = 0;
         isStuck = false;
-        stuckVisual.MaterialTurnOff();
-        Debug.Log("Botón limpiado con agua y restablecido");
+        if (stuckVisual != null) stuckVisual.MaterialTurnOff();
     }
 }

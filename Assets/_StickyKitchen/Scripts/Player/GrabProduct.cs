@@ -3,6 +3,9 @@ using UnityEngine;
 
 public class GrabProduct : MonoBehaviour
 {
+    [Header("Tutorial")]
+    public TutorialBoard tutorial;
+
     public Transform playerGrabTransform;
     public GameObject productGrabbed;
     private GameObject nearbyProduct;
@@ -27,7 +30,6 @@ public class GrabProduct : MonoBehaviour
 
     void Update()
     {
-        // Si el objeto en mano o el cercano fue apagado al entregarlo, limpiamos todo
         if (productGrabbed != null && !productGrabbed.activeInHierarchy)
         {
             ClearHand();
@@ -39,17 +41,22 @@ public class GrabProduct : MonoBehaviour
             if (grabText != null) grabText.gameObject.SetActive(false);
         }
 
+        bool allowGrab = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 7;
+        bool allowDeliverOven = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 11;
+
         if (Input.GetKeyDown(KeyCode.F))
         {
             if (productGrabbed == null && nearbyProduct != null)
             {
+                if (!allowGrab) return;
                 Grab(nearbyProduct);
             }
             else if (productGrabbed != null)
             {
                 if (isNearOven && IsIngredient(productGrabbed))
                 {
-                    // Solo permite meter el ingrediente si no hay comida horneada pendiente en el horno
+                    if (!allowDeliverOven) return;
+
                     if (ovenFood == null || ovenFood.currentBaked == null)
                     {
                         DeliverProduct();
@@ -146,6 +153,9 @@ public class GrabProduct : MonoBehaviour
 
     private void ShowGrabText()
     {
+        bool allowGrab = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 7;
+        if (!allowGrab) return;
+
         if (takeOrderText != null) takeOrderText.SetActive(false);
         if (dropText != null) dropText.gameObject.SetActive(false);
         if (grabText != null) grabText.gameObject.SetActive(true);
@@ -177,6 +187,15 @@ public class GrabProduct : MonoBehaviour
         productGrabbed.transform.SetParent(playerGrabTransform);
 
         GrabSound(productGrabbed);
+
+        if (IsIngredient(productGrabbed))
+        {
+            tutorial?.CompleteStep(7); // Completa paso 7 (Buscar/Agarrar ingredientes)
+        }
+        else if (productGrabbed.CompareTag("Muffin") || productGrabbed.CompareTag("Cookies"))
+        {
+            tutorial?.CompleteStep(13); // Completa paso 13 (Recoger postre)
+        }
 
         nearbyProduct = null;
         if (grabText != null) grabText.gameObject.SetActive(false);
@@ -221,6 +240,7 @@ public class GrabProduct : MonoBehaviour
                 tray.ActivateFoodItem(index);
             }
 
+            tutorial?.CompleteStep(11); // Completa paso 11 (Depositar ingrediente en el horno)
 
             Destroy(productGrabbed);
             productGrabbed = null;

@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class DeliverZone : MonoBehaviour
 {
+    [Header("Tutorial")]
+    public TutorialBoard tutorial;
+
     public Transform deliverZone;
     public GameObject prefabPlate;
     public GameObject prefabMuffin;
@@ -36,5 +39,7 @@ public class DeliverZone : MonoBehaviour
         if (prefabMuffin != null) prefabMuffin.SetActive(false);
         if (prefabCookies != null) prefabCookies.SetActive(false);
         if (prefabPlate != null) prefabPlate.SetActive(false);
+
+        tutorial?.CompleteStep(14); // Completa paso 14 (Emplatar y entregar orden)
     }
 }

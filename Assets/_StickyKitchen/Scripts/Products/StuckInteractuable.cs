@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using DG.Tweening;
 
@@ -8,22 +9,39 @@ public class StuckInteractuable : MonoBehaviour
     public Material stuckMat1;
     public Material stuckMat2;
 
+    [Header("Opcional: dejar vacío para detectar automático")]
+    public Renderer targetRenderer;
+    [Tooltip("-1 cambia todos los materiales del objeto; 0 o 1 cambia solo ese índice")]
+    public int materialIndex = -1;
+
     [Header("Tiempos de Fade (DOTween)")]
     public float fadeDuration = 0.4f;
     public float blinkDuration = 0.5f;
 
-    private Renderer rend;
-    private Tween currentTween;
-
+    private List<Material> instancedMaterials = new List<Material>();
+    private List<Tween> activeTweens = new List<Tween>();
 
     void Awake()
     {
-        rend = GetComponent<Renderer>();
-    }
+        if (offMat == null) return;
 
-    void Start()
-    {
-        rend.material = new Material(offMat);
+        Renderer[] renderers = targetRenderer != null
+            ? new Renderer[] { targetRenderer }
+            : GetComponentsInChildren<Renderer>();
+
+        foreach (Renderer r in renderers)
+        {
+            Material[] mats = r.materials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (materialIndex == -1 || materialIndex == i)
+                {
+                    mats[i] = new Material(offMat);
+                    instancedMaterials.Add(mats[i]);
+                }
+            }
+            r.materials = mats;
+        }
     }
 
     public void MaterialTurnOff()
@@ -33,43 +51,66 @@ public class StuckInteractuable : MonoBehaviour
 
     public void MaterialTurnOn()
     {
-        Debug.Log("Interactuable On");
         FadeToMaterial(onMat);
     }
 
     public void StartStuckBlink()
     {
-        StopCurrentTween();
+        if (instancedMaterials.Count == 0 || stuckMat1 == null || stuckMat2 == null) return;
+        StopAllTweens();
 
-        // Copiamos texturas de stuckMat1 y hacemos fade a su color
-        if (stuckMat1.mainTexture != null) rend.material.mainTexture = stuckMat1.mainTexture;
+        Color c1 = GetMaterialColor(stuckMat1);
+        Color c2 = GetMaterialColor(stuckMat2);
 
-        currentTween = rend.material.DOColor(stuckMat1.color, fadeDuration).OnComplete(() =>
+        foreach (Material mat in instancedMaterials)
         {
-            // Al llegar a stuckMat1, parpadea en bucle hacia el color de stuckMat2
-            currentTween = rend.material.DOColor(stuckMat2.color, blinkDuration)
-                .SetLoops(-1, LoopType.Yoyo)
-                .SetEase(Ease.InOutSine);
-        });
+            if (stuckMat1.mainTexture != null) mat.mainTexture = stuckMat1.mainTexture;
+
+            Tween t = TweenColor(mat, c1, fadeDuration).OnComplete(() =>
+            {
+                Tween blink = TweenColor(mat, c2, blinkDuration)
+                    .SetLoops(-1, LoopType.Yoyo)
+                    .SetEase(Ease.InOutSine);
+                activeTweens.Add(blink);
+            });
+            activeTweens.Add(t);
+        }
     }
 
     private void FadeToMaterial(Material targetMat)
     {
-        StopCurrentTween();
+        if (instancedMaterials.Count == 0 || targetMat == null) return;
+        StopAllTweens();
 
-        if (targetMat.mainTexture != null)
+        Color targetColor = GetMaterialColor(targetMat);
+
+        foreach (Material mat in instancedMaterials)
         {
-            rend.material.mainTexture = targetMat.mainTexture;
+            if (targetMat.mainTexture != null) mat.mainTexture = targetMat.mainTexture;
+            activeTweens.Add(TweenColor(mat, targetColor, fadeDuration));
         }
-
-        currentTween = rend.material.DOColor(targetMat.color, fadeDuration);
     }
 
-    private void StopCurrentTween()
+    private Color GetMaterialColor(Material mat)
     {
-        if (currentTween != null && currentTween.IsActive())
+        if (mat.HasProperty("_BaseColor")) return mat.GetColor("_BaseColor");
+        if (mat.HasProperty("_Color")) return mat.GetColor("_Color");
+        return Color.white;
+    }
+
+    private Tween TweenColor(Material mat, Color color, float duration)
+    {
+        if (mat.HasProperty("_BaseColor"))
+            return mat.DOColor(color, "_BaseColor", duration);
+        return mat.DOColor(color, duration);
+    }
+
+    private void StopAllTweens()
+    {
+        foreach (Tween t in activeTweens)
         {
-            currentTween.Kill();
+            if (t != null && t.IsActive()) t.Kill();
         }
+        activeTweens.Clear();
     }
 }
