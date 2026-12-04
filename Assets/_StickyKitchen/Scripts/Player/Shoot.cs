@@ -60,14 +60,21 @@ public class Shoot : MonoBehaviour
     public int CurrentWaterAmmo => currentWaterAmmo;
     public int CurrentSyrupAmmo => currentSyrupAmmo;
     public FluidType CurrentFluid => currentFluid;
+    public FluidImpactEmitter ImpactEmitter => fluidImpactEmitter;
 
     public AudioSource shootWaterSound;
     public AudioSource shootSyrupSound;
 
     private AudioSource shooting;
+    private Transform shotOwner;
 
     private void Start()
     {
+        PlayerController player = GetComponentInParent<PlayerController>();
+        shotOwner = player != null ? player.transform : transform;
+        if (fluidImpactEmitter == null)
+            fluidImpactEmitter = FindFirstObjectByType<FluidImpactEmitter>();
+
         ReloadAllAmmo();
         if (crosshairUI != null)
         {
@@ -116,7 +123,7 @@ public class Shoot : MonoBehaviour
             return;
         }
 
-        if (CheckRaycast(out RaycastHit hit))
+        if (CheckRaycast(out RaycastHit hit, out SyrupControl control))
         {
             bool allowOvenActivation = tutorial == null || !tutorial.IsTutorialActive || tutorial.CurrentStep >= 12;
 
@@ -130,22 +137,27 @@ public class Shoot : MonoBehaviour
                     hit.collider.GetComponentInParent<InteractableDoors>()?.InteractFurniture();
                 }
 
-                // Detectar horno tanto en el collider impactado, en su padre o en un radio cercano (palanca/botón)
-                Oven oven = hit.collider.GetComponentInParent<Oven>();
-                if (oven == null)
+                if (control is OvenLever)
                 {
-                    Collider[] nearby = Physics.OverlapSphere(hit.point, 0.8f);
-                    foreach (var col in nearby)
-                    {
-                        oven = col.GetComponentInParent<Oven>();
-                        if (oven != null) break;
-                    }
+                    if (allowOvenActivation && control.ReceiveShot(currentFluid))
+                        tutorial?.CompleteStep(12);
                 }
-
-                if (oven != null && allowOvenActivation)
+                else if (control != null)
                 {
-                    oven.InteractOven();
-                    tutorial?.CompleteStep(12);
+                    control.ReceiveShot(currentFluid);
+                }
+                else if (allowOvenActivation)
+                {
+                    Oven oven = hit.collider.GetComponentInParent<Oven>();
+                    if (oven != null)
+                    {
+                        OvenLever lever = FindOvenLever(oven);
+                        if (lever == null || lever.ReceiveShot(currentFluid))
+                        {
+                            if (lever == null) oven.InteractOven();
+                            tutorial?.CompleteStep(12);
+                        }
+                    }
                 }
             }
 
@@ -154,20 +166,12 @@ public class Shoot : MonoBehaviour
                 // Paso 9: Disparar agua (limpia el jarabe que disparaste o cualquier superficie)
                 tutorial?.CompleteStep(9);
 
-                if (hit.collider.CompareTag("Syrup"))
-                {
-                    hit.collider.GetComponentInParent<FluidArea>()?.DisapearFluid();
-                }
+                if (control != null)
+                    control.ReceiveShot(currentFluid);
 
                 if (hit.collider.CompareTag("FailCook") || hit.collider.transform.root.CompareTag("FailCook"))
                 {
                     tutorial?.CompleteStep(13);
-                }
-
-                Button btn = hit.collider.GetComponentInParent<Button>();
-                if (btn != null)
-                {
-                    btn.ResetButton();
                 }
             }
 
@@ -255,37 +259,55 @@ public class Shoot : MonoBehaviour
         Destroy(projectile, 0.2f);
     }
 
-    private bool CheckRaycast(out RaycastHit hit)
+    private static OvenLever FindOvenLever(Oven oven)
+    {
+        if (oven.materialLever != null)
+        {
+            OvenLever assigned = oven.materialLever.GetComponentInChildren<OvenLever>();
+            if (assigned != null) return assigned;
+        }
+
+        foreach (OvenLever candidate in FindObjectsByType<OvenLever>(FindObjectsSortMode.None))
+        {
+            if (candidate.Door == oven) return candidate;
+        }
+
+        return null;
+    }
+
+    private bool CheckRaycast(out RaycastHit hit, out SyrupControl control)
     {
         Ray ray = Camera.main != null ?
             Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) :
             new Ray(cameraTransform != null ? cameraTransform.position : transform.position,
                     cameraTransform != null ? cameraTransform.forward : transform.forward);
 
-        int playerLayer = LayerMask.NameToLayer("Player");
-        int ignoreLayer = LayerMask.NameToLayer("Ignore Raycast");
-        LayerMask finalMask = layerMask & ~(1 << playerLayer) & ~(1 << ignoreLayer);
+        int excluded = LayerMask.GetMask("Player", "Ignore Raycast");
+        int targetLayers = layerMask.value & ~excluded;
+        // Button and Palanca prefabs also put their control colliders on Default and Interactuable.
+        int castLayers = (targetLayers | LayerMask.GetMask("Default", "Interactuable")) & ~excluded;
 
-        bool hasHit = Physics.Raycast(ray, out hit, raycastDistance, finalMask, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hits = Physics.RaycastAll(ray, raycastDistance, castLayers, QueryTriggerInteraction.Collide);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
-        if (hasHit && (hit.collider.GetComponent<FluidArea>() != null || hit.collider.GetComponentInParent<FluidArea>() != null))
+        foreach (RaycastHit candidate in hits)
         {
-            RaycastHit[] allHits = Physics.RaycastAll(ray, raycastDistance, finalMask, QueryTriggerInteraction.Ignore);
-            System.Array.Sort(allHits, (a, b) => a.distance.CompareTo(b.distance));
+            Collider collider = candidate.collider;
+            if (collider.transform.IsChildOf(shotOwner)) continue;
+            control = collider.GetComponentInParent<SyrupControl>();
 
-            hasHit = false;
-            foreach (RaycastHit h in allHits)
-            {
-                if (h.collider.GetComponent<FluidArea>() == null && h.collider.GetComponentInParent<FluidArea>() == null)
-                {
-                    hit = h;
-                    hasHit = true;
-                    break;
-                }
-            }
+            if (control == null && (collider.isTrigger || (targetLayers & (1 << collider.gameObject.layer)) == 0))
+                continue;
+            if (collider.GetComponentInParent<FluidArea>() != null)
+                continue;
+
+            hit = candidate;
+            return true;
         }
 
-        return hasHit;
+        hit = default;
+        control = null;
+        return false;
     }
 
     private bool HasAmmoForCurrentFluid()

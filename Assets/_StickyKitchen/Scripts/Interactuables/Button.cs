@@ -1,91 +1,25 @@
 using UnityEngine;
 
-public class Button : MonoBehaviour
+public class Button : SyrupControl
 {
     public GameObject[] objectMove;
-    public int syrupCount = 0;
-    public int maxSyrupCount = 3;
     public float activeDuration = 1.0f;
-
-    public bool isStuck = false;
-    private StuckInteractuable stuckVisual;
 
     public AudioSource buttonSound;
     public AudioSource buttonStuckSound;
-
     public AudioSource leverSound;
     public AudioSource leverStuckSound;
 
-    void Start()
+    protected override AudioSource ActivateSound => CompareTag("Button") ? buttonSound : leverSound;
+    protected override AudioSource JamSound => CompareTag("Button") ? buttonStuckSound : leverStuckSound;
+    protected override bool ActionInProgress => MovementInProgress(objectMove);
+    protected override float MinimumDisplayTime => hasMovement ? 0f : activeDuration;
+
+    private bool hasMovement;
+
+    protected override bool TryStartAction()
     {
-        stuckVisual = GetComponent<StuckInteractuable>();
-        syrupCount = 0;
-        isStuck = false;
-    }
-
-    public void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Syrup") && !isStuck)
-        {
-            syrupCount++;
-
-            foreach (GameObject obj in objectMove)
-            {
-                if (obj != null) obj.GetComponent<ObjectMove>()?.StartMoving();
-            }
-
-            if (syrupCount >= maxSyrupCount)
-            {
-                isStuck = true;
-                CancelInvoke(nameof(TurnOffIfNotStuck));
-
-                if (CompareTag("Button"))
-                {
-                    if (buttonStuckSound != null) buttonStuckSound.Play();
-                }
-                else
-                {
-                    if (leverStuckSound != null) leverStuckSound.Play();
-                }
-
-                if (stuckVisual != null) stuckVisual.StartStuckBlink();
-            }
-            else
-            {
-                if (CompareTag("Button"))
-                {
-                    if (buttonSound != null) buttonSound.Play();
-                }
-                else
-                {
-                    if (leverSound != null) leverSound.Play();
-                }
-
-                if (stuckVisual != null) stuckVisual.MaterialTurnOn();
-                CancelInvoke(nameof(TurnOffIfNotStuck));
-                Invoke(nameof(TurnOffIfNotStuck), activeDuration);
-            }
-        }
-
-        if (other.CompareTag("Water") && isStuck)
-        {
-            ResetButton();
-        }
-    }
-
-    private void TurnOffIfNotStuck()
-    {
-        if (!isStuck && stuckVisual != null)
-        {
-            stuckVisual.MaterialTurnOff();
-        }
-    }
-
-    public void ResetButton()
-    {
-        CancelInvoke(nameof(TurnOffIfNotStuck));
-        syrupCount = 0;
-        isStuck = false;
-        if (stuckVisual != null) stuckVisual.MaterialTurnOff();
+        hasMovement = StartMovement(objectMove);
+        return hasMovement || activeDuration > 0f;
     }
 }

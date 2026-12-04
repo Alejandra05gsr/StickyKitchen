@@ -75,6 +75,8 @@ Shader "StickyKitchen/FluidFullscreenURP"
                 [loop]
                 for (int i = 0; i < _ParticleCount; i++)
                 {
+                    if (_FluidParticles[i].density < 0) continue;
+
                     float distanceToParticle = length(pointWS - _FluidParticles[i].position) - _ParticleRadius;
                     result = SmoothUnion(result, distanceToParticle);
                 }

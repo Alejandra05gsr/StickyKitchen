@@ -1,4 +1,3 @@
-using Unity.VisualScripting.Antlr3.Runtime;
 using UnityEngine;
 using System.Collections;
 
@@ -22,7 +21,9 @@ public class Oven : MonoBehaviour
 
     public bool orderCompleted = false;
  
-    private bool isMoving = false;
+    private bool isMoving;
+    private Coroutine doorMovement;
+    public bool IsOperating => isMoving || IsInvoking(nameof(OpenOven)) || IsInvoking(nameof(ResetingTray));
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -38,15 +39,15 @@ public class Oven : MonoBehaviour
 
     public void InteractOven()
     {
-        if (isMoving) return;
+        if (IsOperating) return;
 
         CloseOven();
-        Invoke("OpenOven", 4.0f); //Se vincula al paso 3
+        Invoke(nameof(OpenOven), 4.0f); //Se vincula al paso 3
     }
 
     void CloseOven()    //Se cierra la puerta (Paso 3)
     {
-        ovenCloseSound.Play();
+        if (ovenCloseSound != null) ovenCloseSound.Play();
         AnimateDoor(initialRotation);
         Invoke("BellSound", 1.0f);
         //materialLever.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOn();
@@ -56,21 +57,22 @@ public class Oven : MonoBehaviour
 
     public void OpenOven()
     {
-        ovenOpenSound.Play();
+        if (ovenOpenSound != null) ovenOpenSound.Play();
         AnimateDoor(finalRotation);
-        Invoke("ResetingTray", 1.0f);
+        CancelInvoke(nameof(ResetingTray));
+        Invoke(nameof(ResetingTray), 1.0f);
 
         //materialLever.gameObject.GetComponent<StuckInteractuable>().MaterialTurnOff();
     }
 
     public void ResetingTray()
     {
-        ovenTray.ResetTrayPosition();
+        if (ovenTray != null) ovenTray.ResetTrayPosition();
     }
 
     public void BellSound()
     {
-        ovenCookSound.Play();
+        if (ovenCookSound != null) ovenCookSound.Play();
     }
 
 
@@ -80,7 +82,8 @@ public class Oven : MonoBehaviour
         Quaternion targetRotation = Quaternion.Euler(targetEuler);
         Transform targetTransform = (rotationPoint != null) ? rotationPoint.transform : transform;
 
-        StartCoroutine(RotateDoor(targetTransform, targetRotation));
+        if (doorMovement != null) StopCoroutine(doorMovement);
+        doorMovement = StartCoroutine(RotateDoor(targetTransform, targetRotation));
     }
 
 
@@ -93,13 +96,14 @@ public class Oven : MonoBehaviour
 
         while (time < 1f)
         {
-            time += Time.deltaTime * rotationSpeed;
+            time += Time.deltaTime * Mathf.Max(0.01f, rotationSpeed);
             objectToRotate.localRotation = Quaternion.Slerp(startRotation, target, time);
             yield return null;
         }
 
         objectToRotate.localRotation = target;
         isMoving = false;
+        doorMovement = null;
     }
 
 
