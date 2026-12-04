@@ -120819,12 +120819,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21a137634b3a440499850a364a1dc3a2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OvenLever
-  objectMove:
-  - {fileID: 513530840}
-  - {fileID: 2044114227}
   syrupCount: 0
   maxSyrupCount: 3
   isStuck: 0
+  objectMove:
+  - {fileID: 513530840}
+  - {fileID: 2044114227}
   leverSound: {fileID: 1078710835}
   leverStuckSound: {fileID: 1078710835}
 --- !u!1 &502421928
@@ -122939,10 +122939,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94a3419bce6436c468ee3a52ef029254, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SendCancelOrder
-  objectMove: []
   syrupCount: 0
   maxSyrupCount: 3
   isStuck: 0
+  objectMove: []
   startOrder: {fileID: 595567344}
   buttonSound: {fileID: 1072471055}
   buttonStuckSound: {fileID: 1571834935}
@@ -127951,11 +127951,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 00d517772a71fc547b0f5fd349d41f70, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnPlates
-  plates: {fileID: 4358166188329212549, guid: d2858565e55912542888031c0d2e32e1, type: 3}
-  spawnPoint: {fileID: 1009706399}
   syrupCount: 0
   maxSyrupCount: 3
   isStuck: 0
+  plates: {fileID: 4358166188329212549, guid: d2858565e55912542888031c0d2e32e1, type: 3}
+  spawnPoint: {fileID: 1009706399}
   buttonSound: {fileID: 1072471055}
   buttonStuckSound: {fileID: 1571834935}
 --- !u!43 &609061643
@@ -638605,7 +638605,7 @@ Transform:
   m_GameObject: {fileID: 3741458110083041430}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0.9999846, z: -0, w: -0.0055521037}
-  m_LocalPosition: {x: -0.019, y: 3.29, z: -0.046}
+  m_LocalPosition: {x: -0.003, y: 3.54, z: -0.046}
   m_LocalScale: {x: 0.23531713, y: 3.570998, z: 0.24172549}
   m_ConstrainProportionsScale: 0
   m_Children:
