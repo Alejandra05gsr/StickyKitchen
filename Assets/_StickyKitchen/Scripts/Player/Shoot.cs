@@ -76,6 +76,8 @@ public class Shoot : MonoBehaviour
             fluidImpactEmitter = FindFirstObjectByType<FluidImpactEmitter>();
 
         ReloadAllAmmo();
+        UpdateEquippedFluidState(); // <-- Inicializa audio y objetos equipados al arrancar
+
         if (crosshairUI != null)
         {
             crosshairUI.SetActive(false);
@@ -95,6 +97,7 @@ public class Shoot : MonoBehaviour
         if (tutorial != null && tutorial.IsTutorialActive && tutorial.CurrentStep == 8 && currentFluid != FluidType.Syrup)
         {
             currentFluid = FluidType.Syrup;
+            UpdateEquippedFluidState();
         }
 
         isAiming = Input.GetMouseButton(1);
@@ -198,7 +201,24 @@ public class Shoot : MonoBehaviour
                 CreateVisualFXProjectile(projectileToInstantiate, hit.point);
             }
 
+            PlayShootSound();
             ConsumeAmmo();
+        }
+    }
+
+
+    private void PlayShootSound()
+    {
+        AudioSource activeSource = (currentFluid == FluidType.Water) ? shootWaterSound : shootSyrupSound;
+        if (activeSource == null) return;
+
+        if (activeSource.clip != null)
+        {
+            activeSource.PlayOneShot(activeSource.clip);
+        }
+        else
+        {
+            activeSource.Play();
         }
     }
 
@@ -341,24 +361,16 @@ public class Shoot : MonoBehaviour
     public void ToggleFluidType()
     {
         currentFluid = (currentFluid == FluidType.Water) ? FluidType.Syrup : FluidType.Water;
-        if (shootWaterSound != null && shootSyrupSound != null)
-        {
-            shooting = (currentFluid == FluidType.Water) ? shootWaterSound : shootSyrupSound;
-        }
-
-        if (currentFluid == FluidType.Water)
-        {
-            EquippedWater.SetActive(true);
-            EquippedSyrup.SetActive(false);
-        }
-        else
-        {
-            EquippedWater.SetActive(false);
-            EquippedSyrup.SetActive(true);
-        }
-
-
+        UpdateEquippedFluidState();
         Debug.Log("Fluido cambiado a: " + currentFluid);
+    }
+
+    private void UpdateEquippedFluidState()
+    {
+        shooting = (currentFluid == FluidType.Water) ? shootWaterSound : shootSyrupSound;
+
+        if (EquippedWater != null) EquippedWater.SetActive(currentFluid == FluidType.Water);
+        if (EquippedSyrup != null) EquippedSyrup.SetActive(currentFluid == FluidType.Syrup);
     }
 
     public void ReloadAllAmmo()
